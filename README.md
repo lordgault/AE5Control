@@ -4,20 +4,20 @@
 
 **Español** · [English](#english)
 
-Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus** en Linux. Creative solo da su programa para Windows; AE-5 Control maneja desde una ventana lo que el driver de Linux (`snd_hda_codec_ca0132`) sí permite: salidas, ganancia de auriculares, filtro del DAC, efectos, ecualizador, micrófono y perfiles. Desde la versión 0.5 también pone efectos y ecualizador por software a las demás tarjetas del equipo (USB, HDMI…).
+Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus** en Linux. Creative solo da su programa para Windows; AE-5 Control maneja desde una ventana lo que el driver de Linux (`snd_hda_codec_ca0132`) sí permite: salidas, ganancia de auriculares, filtro del DAC, efectos, ecualizador, micrófono y perfiles. Desde la versión 0.5 también pone efectos y ecualizador por software a las demás tarjetas del equipo (USB, HDMI…), y desde la 0.8 maneja la salida óptica con Dolby Digital 5.1 y paso directo de AC3 y DTS.
 
 ![Página de inicio de AE-5 Control](docs/capturas/inicio.png)
 
 > ⚠️ **Hecho con IA.** El código, el icono y la documentación de AE-5 Control los ha escrito Claude, una IA de Anthropic, siguiendo las indicaciones de Patrick, autor del proyecto, que lo ha dirigido y probado en su PC. Revísalo antes de usarlo, como con cualquier programa.
 
-> 🧪 **Versión beta (0.5).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares USB Razer Barracuda X. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, y cambio de tarjeta con música sonando. **Sin probar todavía:** los efectos de voz del micrófono (marcados «sin probar» en el programa; quedan para la siguiente versión), los altavoces, la salida óptica y el paquete Flatpak instalado. El ecualizador no se ha probado banda a banda.
+> 🧪 **Versión beta (0.8).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares USB Razer Barracuda X. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, y que la salida óptica se activa y se apaga sin dejar mudos los auriculares. **Sin probar todavía:** la salida óptica con un receptor (ver más abajo), los efectos de voz del micrófono (marcados «sin probar» en el programa), los altavoces y el paquete Flatpak instalado. El ecualizador no se ha probado banda a banda.
 
 ## Qué hace
 
 | Página | Contenido |
 |---|---|
 | Inicio | Estado de la tarjeta (modelo del driver, firmware, salida principal «Front», ajustes de salida), volumen de salida y entrada, perfiles rápidos de la AE-5 y de cada tarjeta |
-| Salidas | Auriculares o altavoces, detección automática, ganancia de auriculares, filtro del DAC, canales y graves de los altavoces |
+| Salidas | Auriculares o altavoces, detección automática, ganancia de auriculares, filtro del DAC, canales y graves de los altavoces, y salida óptica (estéreo digital, Dolby Digital 5.1 y paso directo de AC3 y DTS) |
 | Efectos | Surround, Crystalizer, Dialog Plus, Smart Volume y X-Bass (los procesa el DSP de la tarjeta) |
 | Ecualizador | 10 bandas del DSP (−24 a +24 dB) y presets de fábrica |
 | Efectos por software | Para las demás tarjetas: graves, voces, claridad, amplitud estéreo, volumen igualado y ecualizador de 10 bandas, con perfiles propios de cada tarjeta |
@@ -33,6 +33,20 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 - **Bandeja del sistema:** con «Iniciar con el sistema» activado, al iniciar sesión aparece un icono con: Abrir AE-5 Control, Salida de sonido, Entrada (micrófono), Perfiles, Auriculares/Altavoces, Efectos activados y Salir. En GNOME el icono lo muestra la extensión «Ubuntu AppIndicators», que Ubuntu trae activada.
 - **Al iniciar sesión** carga lo que elijas: nada, lo último que dejaste o un perfil, y muestra solo el icono o también la ventana.
 - La ventana recuerda su tamaño.
+
+### Salida óptica: Dolby Digital y DTS (sin probar con receptor)
+
+> 🙋 **Se buscan pruebas.** Si tienes la AE-5 conectada por cable óptico a un receptor o una barra de sonido con Dolby/DTS, cuéntanos cómo te va en el [aviso n.º 1](https://github.com/lordgault/AE5Control/issues/1). Sobre todo nos falta saber si funciona el **paso directo de DTS**.
+
+En Salidas → Salida óptica hay tres modos:
+
+- **Apagada:** las tomas analógicas de siempre (auriculares, altavoces).
+- **Estéreo digital:** sonido normal en estéreo por la óptica. Con «Paso directo de AC3 y DTS» activado, el reproductor (VLC, Kodi, mpv) puede mandar al receptor la pista Dolby Digital o DTS de una película tal cual; hay que activar también el paso directo en el reproductor.
+- **Dolby Digital 5.1 (AC3):** todo lo que suena en el equipo (juegos, escritorio) llega al receptor como Dolby Digital 5.1. Lo codifica el **procesador del PC** con el complemento a52 de ALSA (paquete `libasound2-plugins`), no la tarjeta: el driver de Linux no tiene el Dolby Digital Live ni el DTS Connect de Creative.
+
+Mientras la salida óptica está activa, PipeWire solo usa la salida digital de la tarjeta y las tomas analógicas, como la de auriculares, no suenan. DTS en tiempo real no está: el único codificador libre para Linux (dcaenc) está abandonado desde 2019.
+
+![Salida óptica](docs/capturas/salida-optica.png)
 
 ![Ecualizador](docs/capturas/eq.png)
 
@@ -52,7 +66,7 @@ En una instalación nueva de Ubuntu, la AE-5 Plus a veces arranca mal o sin soni
 
 - **Luces LED:** el kernel 7.0 no tiene controles para ellas.
 - **Panel frontal de la caja:** no funciona con el driver actual.
-- Dolby Digital Live, DTS Connect y Scout Mode: no existen en el driver de Linux.
+- Dolby Digital Live, DTS Connect y Scout Mode de Creative: no existen en el driver de Linux. El Dolby Digital 5.1 se hace por software (ver «Salida óptica»).
 
 ## Instalar
 
@@ -61,7 +75,7 @@ Descarga el paquete de la [última versión](https://github.com/lordgault/AE5Con
 ### .deb (Ubuntu, Debian y derivadas)
 
 ```
-sudo apt install ./ae5-control_0.5.0-beta_all.deb
+sudo apt install ./ae5-control_0.8.0-beta_all.deb
 ```
 
 Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarlo: `sudo apt remove ae5-control`. Si actualizas desde la 0.1 y el guardián sigue en marcha, ciérralo antes con `pkill -f "ae5-control --keeper"` o reinicia la sesión.
@@ -69,8 +83,8 @@ Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarl
 ### AppImage
 
 ```
-chmod +x AE-5_Control-0.5.0-beta-x86_64.AppImage
-./AE-5_Control-0.5.0-beta-x86_64.AppImage
+chmod +x AE-5_Control-0.8.0-beta-x86_64.AppImage
+./AE-5_Control-0.8.0-beta-x86_64.AppImage
 ```
 
 Es una AppImage ligera: usa el Python 3, GTK 4 y libadwaita del sistema, que tienen que estar instalados (en Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
@@ -81,7 +95,7 @@ GitHub lo construye y lo añade a cada versión unos minutos después de publica
 
 ```
 flatpak install --user flathub org.gnome.Platform//51
-flatpak install --user ./AE-5_Control-0.5.0-beta-x86_64.flatpak
+flatpak install --user ./AE-5_Control-0.8.0-beta-x86_64.flatpak
 ```
 
 Dentro de Flatpak, los arreglos que piden contraseña se lanzan en el sistema con `flatpak-spawn --host`.
@@ -93,8 +107,8 @@ Python 3.10 o posterior, PyGObject, GTK 4, libadwaita 1.5 o posterior, alsa-lib,
 ## Construir
 
 ```
-sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.5.0~beta_all.deb
-sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.5.0-beta-x86_64.AppImage
+sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.0~beta_all.deb
+sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.0-beta-x86_64.AppImage
 flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.lordgault.AE5Control.yml
 ```
 
@@ -125,11 +139,11 @@ GPL-3.0-or-later. Consulta [LICENSE](LICENSE).
 <a id="english"></a>
 ## English
 
-Control center for the **Creative Sound BlasterX AE-5 Plus** sound card on Linux. Creative only ships its app for Windows; AE-5 Control gives you a window for what the Linux driver (`snd_hda_codec_ca0132`) does support: outputs, headphone gain, DAC filter, effects, equalizer, microphone and profiles. Since version 0.5 it also adds software effects and an equalizer to the other sound cards in the computer (USB, HDMI…).
+Control center for the **Creative Sound BlasterX AE-5 Plus** sound card on Linux. Creative only ships its app for Windows; AE-5 Control gives you a window for what the Linux driver (`snd_hda_codec_ca0132`) does support: outputs, headphone gain, DAC filter, effects, equalizer, microphone and profiles. Since version 0.5 it also adds software effects and an equalizer to the other sound cards in the computer (USB, HDMI…), and since 0.8 it handles the optical output with Dolby Digital 5.1 and AC3/DTS passthrough.
 
 > ⚠️ **Made with AI.** The code, icon and documentation of AE-5 Control were written by Claude, an AI by Anthropic, following the directions of Patrick, the project's author, who guided it and tested it on his PC. Review it before use, as with any program.
 
-> 🧪 **Beta version (0.5).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and Razer Barracuda X USB headphones. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, software effects on the USB headphones, AE-5 and per-card profiles, and switching cards while music plays. **Not tested yet:** the microphone voice effects (marked "not tested" in the app; planned for the next version), speakers, the optical output and the installed Flatpak. The equalizer has not been tested band by band.
+> 🧪 **Beta version (0.8).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and Razer Barracuda X USB headphones. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, and turning the optical output on and off without leaving the headphones silent. **Not tested yet:** the optical output with a receiver (see below), the microphone voice effects (marked "not tested" in the app), speakers and the installed Flatpak. The equalizer has not been tested band by band.
 
 The interface is in **English and Spanish** (system language by default; change it in Profiles → Program).
 
@@ -141,6 +155,18 @@ The interface is in **English and Spanish** (system language by default; change 
 - **System tray:** with "Start with the system" on, a tray icon appears at login with the same device menus, profiles, headphones/speakers and effects switch. On GNOME it needs the «Ubuntu AppIndicators» extension, enabled by default on Ubuntu.
 - **At login** it loads nothing, your last settings, or a profile, as you choose, and shows only the tray icon or the window too.
 
+### Optical output: Dolby Digital and DTS (not tested with a receiver)
+
+> 🙋 **Testers wanted.** If your AE-5 is connected with an optical cable to a receiver or soundbar with Dolby/DTS, please tell us how it goes in [issue #1](https://github.com/lordgault/AE5Control/issues/1). Above all, we need to know whether **DTS passthrough** works.
+
+Outputs → Optical output has three modes:
+
+- **Off:** the usual analog jacks (headphones, speakers).
+- **Digital stereo:** normal stereo over the optical cable. With "AC3 and DTS passthrough" on, the player (VLC, Kodi, mpv) can send a movie's Dolby Digital or DTS track to the receiver as is; turn on passthrough in the player too.
+- **Dolby Digital 5.1 (AC3):** everything the computer plays (games, desktop) reaches the receiver as Dolby Digital 5.1. It is encoded by the **computer's CPU** with the ALSA a52 plugin (`libasound2-plugins` package), not by the card: the Linux driver does not have Creative's Dolby Digital Live or DTS Connect.
+
+While the optical output is on, PipeWire only uses the card's digital output, so the analog jacks, such as the headphone jack, are silent. Real-time DTS is not included: the only free encoder for Linux (dcaenc) has been abandoned since 2019.
+
 ### First-run fixes
 
 On a fresh Ubuntu install the AE-5 Plus sometimes starts in the wrong mode or with no sound on the rear jack. The assistant checks the system and only proposes the fixes that are needed, all of them reversible from Diagnostics: force the AE-5 model (`options snd-hda-intel model=ae5` in `/etc/modprobe.d/ae5-plus.conf`, needs password and reboot), unmute the main output (the driver calls it «Front», but it is the card's rear jack, not the case's front panel), use the PipeWire output «Line Out / Speaker» (the «Headphones» outputs mute that main output), and start with the session to keep the output settings that PipeWire resets.
@@ -149,15 +175,15 @@ On a fresh Ubuntu install the AE-5 Plus sometimes starts in the wrong mode or wi
 
 - **LED lighting:** kernel 7.0 has no controls for it.
 - **Front panel of the case:** does not work with the current driver.
-- Dolby Digital Live, DTS Connect and Scout Mode: not in the Linux driver.
+- Creative's Dolby Digital Live, DTS Connect and Scout Mode: not in the Linux driver. Dolby Digital 5.1 is done in software (see "Optical output").
 
 ### Install
 
 Download a package from the [latest release](https://github.com/lordgault/AE5Control/releases/latest).
 
-- **.deb:** `sudo apt install ./ae5-control_0.5.0-beta_all.deb` — remove with `sudo apt remove ae5-control`.
-- **AppImage:** `chmod +x AE-5_Control-0.5.0-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
-- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.5.0-beta-x86_64.flatpak`.
+- **.deb:** `sudo apt install ./ae5-control_0.8.0-beta_all.deb` — remove with `sudo apt remove ae5-control`.
+- **AppImage:** `chmod +x AE-5_Control-0.8.0-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
+- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.0-beta-x86_64.flatpak`.
 
 Requirements: Python 3.10+, PyGObject, GTK 4, libadwaita 1.5+, alsa-lib, PipeWire and WirePlumber.
 
