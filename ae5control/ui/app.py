@@ -241,7 +241,12 @@ class App(Adw.Application):
         for c in ("pill-ok", "pill-bad"):
             self.pill_state.remove_css_class(c)
         self.pill_state.add_css_class("pill-ok" if not errors else "pill-bad")
-        prof = config.load().get("active_profile") or _("sin perfil")
+        sc = self.soft_card()
+        if sc is not None:
+            act = profiles.soft_active(sc[0])
+            prof = _("Plano") if act == "" else (act or _("sin perfil"))
+        else:
+            prof = config.load().get("active_profile") or _("sin perfil")
         self.pill_prof.set_label(_("Perfil: {name}").format(name=prof))
         idx = self.card.index if self.card.ok else "-"
         sim = _(" · SIMULADA") if system.simulated() else ""
@@ -266,6 +271,14 @@ class App(Adw.Application):
             self.toast(_("Perfil «{name}» aplicado; {n} control(es) no se pudieron poner.").format(name=name, n=len(failed)))
         else:
             self.toast(_("Perfil «{name}» aplicado.").format(name=name))
+
+    def soft_card(self):
+        """(node.name, nombre visible) de la salida actual si no es la AE-5, o None."""
+        from .. import softfx
+        cur = softfx.current_output()
+        if cur is not None and not (self.card.ok and cur.card == self.card.index):
+            return cur.name, cur.description
+        return None
 
     def apply_soft_profile(self, entry):
         ok, err = profiles.soft_apply(entry, self.card.index if self.card.ok else None)

@@ -141,11 +141,55 @@ def soft_list(card_name=None):
     return out
 
 
+def soft_flat(card_name, card_label):
+    """El perfil «Plano» de una tarjeta: todos los efectos a cero. No es un
+    archivo; existe siempre para cada tarjeta."""
+    return {"name": _("Plano"), "card": card_name, "label": card_label, "path": None, "flat": True}
+
+
+def soft_groups(extra=None):
+    """Perfiles por tarjeta, cada grupo con «Plano» delante: lista de
+    (card, label, [entradas]). `extra` = (card, label) de una tarjeta que debe
+    salir aunque no tenga perfiles guardados (la salida actual)."""
+    by_card = {}
+    if extra:
+        by_card[extra[0]] = (extra[1], [])
+    for e in soft_list():
+        by_card.setdefault(e["card"], (e["label"], []))[1].append(e)
+    return [(card, label, [soft_flat(card, label)] + entries)
+            for card, (label, entries) in by_card.items()]
+
+
+def _key(entry):
+    return "" if entry.get("flat") else entry["name"]
+
+
+def soft_active(card_name):
+    """Nombre del último perfil puesto en esa tarjeta ("" = Plano, None = ninguno)."""
+    return (config.load().get("soft_active") or {}).get(card_name)
+
+
+def soft_is_active(entry):
+    return soft_active(entry["card"]) == _key(entry)
+
+
+def _set_active(card_name, key):
+    cfg = config.load()
+    act = dict(cfg.get("soft_active") or {})
+    if key is None:
+        act.pop(card_name, None)
+    else:
+        act[card_name] = key
+    cfg["soft_active"] = act
+    config.save(cfg)
+
+
 def soft_save(name, card_name, card_label, settings):
     data = {"name": name, "version": 1, "kind": "softfx", "card": card_name, "card_label": card_label,
             "softfx": {k: settings[k] for k in SOFTFX_KEYS}}
     p = soft_folder(card_name) / f"{_safe(name)}.json"
     p.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    _set_active(card_name, name)
     return p
 
 
@@ -153,11 +197,16 @@ def soft_apply(entry, ae5_index):
     """Pone los efectos del perfil, los activa y manda el sonido a su tarjeta
     (si está conectada). Devuelve (ok, error)."""
     from . import pipewire, softfx
-    d = json.loads(entry["path"].read_text())
+    if entry.get("flat"):
+        values = {k: (list(v) if isinstance(v, list) else v)
+                  for k, v in softfx.DEFAULTS.items() if k in SOFTFX_KEYS}
+    else:
+        values = (json.loads(entry["path"].read_text()).get("softfx") or {})
     s = softfx.settings()
-    s.update({k: v for k, v in (d.get("softfx") or {}).items() if k in SOFTFX_KEYS})
+    s.update({k: v for k, v in values.items() if k in SOFTFX_KEYS})
     s["enabled"] = True
     softfx.save_settings(s)
+    _set_active(entry["card"], _key(entry))
     nodes, _d = pipewire.nodes("Audio/Sink")
     node = next((n for n in nodes if n.name == entry["card"]), None)
     if node is None:
@@ -166,6 +215,8 @@ def soft_apply(entry, ae5_index):
 
 
 def soft_delete(entry):
+    if soft_is_active(entry):
+        _set_active(entry["card"], None)
     try:
         entry["path"].unlink()
     except OSError:

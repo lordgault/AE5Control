@@ -209,11 +209,14 @@ class Keeper:
         active = cfg.get("active_profile", "")
         prof_items = [MenuItem(n, callback=lambda n=n: self._profile(n), toggle="radio", checked=(n == active),
                                enabled=ok) for n in profiles.list_profiles()]
-        soft = profiles.soft_list()
+        cur = None if self._output_is_ae5() else softfx.current_output()
+        soft = [e for _c, _l, entries in profiles.soft_groups((cur.name, cur.description) if cur else None)
+                for e in entries]
         if soft:
             prof_items.append(MenuItem(separator=True))
             prof_items += [MenuItem(f"{e['name']} · {e['label']}",
-                                    callback=lambda e=e: profiles.soft_apply(e, c.index if ok else None))
+                                    callback=lambda e=e: profiles.soft_apply(e, c.index if ok else None),
+                                    toggle="radio", checked=profiles.soft_is_active(e))
                            for e in soft]
         prof_items = prof_items or [MenuItem(_("(no hay perfiles)"), enabled=False)]
         out = c.get(OUTPUT_SELECT) if ok else None

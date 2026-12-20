@@ -87,8 +87,15 @@ class EfectosSoftware(unittest.TestCase):
         razer = profiles.soft_list("alsa_output.usb-Razer")
         self.assertEqual([(e["name"], e["label"]) for e in razer], [("Juegos", "Razer Barracuda X 2.4")])
         self.assertNotIn("Juegos", profiles.list_profiles())   # no se mezclan con los de la AE-5
+        # el último guardado o puesto queda marcado como activo en su tarjeta
+        self.assertTrue(profiles.soft_is_active(razer[0]))
+        groups = {c: es for c, _l, es in profiles.soft_groups(("alsa_output.usb-Nuevo", "Nuevo"))}
+        self.assertEqual(set(groups), {"alsa_output.usb-Razer", "alsa_output.hdmi", "alsa_output.usb-Nuevo"})
+        self.assertTrue(all(es[0].get("flat") for es in groups.values()))   # «Plano» siempre delante
+        self.assertEqual(len(groups["alsa_output.usb-Nuevo"]), 1)
         profiles.soft_delete(razer[0])
         self.assertEqual(len(profiles.soft_list()), 1)
+        self.assertIsNone(profiles.soft_active("alsa_output.usb-Razer"))
 
 
 if __name__ == "__main__":

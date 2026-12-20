@@ -205,16 +205,14 @@ class Inicio(Page):
         for g in self.soft_groups:
             self.widget.remove(g)
         self.soft_groups = []
-        by_card = {}
-        for e in profiles.soft_list():
-            by_card.setdefault(e["card"], []).append(e)
-        for card_name, entries in by_card.items():
-            g = group(_("Perfiles rápidos para {card}").format(card=entries[0]["label"]),
+        for _card_name, label, entries in profiles.soft_groups(self.app.soft_card()):
+            g = group(_("Perfiles rápidos para {card}").format(card=label),
                       _("Efectos por software. Al pulsar uno, el sonido pasa a esta tarjeta con esos efectos."))
             flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6,
                                column_spacing=8, row_spacing=8)
             for e in entries:
-                b = Gtk.Button(label=e["name"], css_classes=["pill-button"])
+                b = Gtk.Button(label=e["name"], css_classes=["pill-button"] + (
+                    ["active-profile"] if profiles.soft_is_active(e) else []))
                 b.connect("clicked", lambda _b, e=e: self.app.apply_soft_profile(e))
                 flow.append(b)
             g.add(flow)
@@ -798,10 +796,7 @@ class EfectosSoftware(Page):
 
     def _profile_card(self):
         """(node.name, nombre visible) de la tarjeta a la que van los perfiles, o None."""
-        cur = self.fx.current_output()
-        if cur is not None and not (self.card.ok and cur.card == self.card.index):
-            return cur.name, cur.description
-        return None
+        return self.app.soft_card()
 
     def _save_profile(self, *_a):
         name = self.p_entry.get_text().strip()
@@ -825,13 +820,16 @@ class EfectosSoftware(Page):
         self.pg.set_description(_("Se guardan para: {card}").format(card=pc[1]) if pc else
                                 _("Elige otra tarjeta en el botón de arriba para crear sus perfiles."))
         self.p_entry.set_sensitive(pc is not None)
-        for e in (profiles.soft_list(pc[0]) if pc else []):
-            row = Adw.ActionRow(title=e["name"])
-            for label, cb, cls in (
-                    (_("Activar"), lambda _b, e=e: self.app.apply_soft_profile(e), "suggested-action"),
+        for e in ([profiles.soft_flat(*pc)] + profiles.soft_list(pc[0]) if pc else []):
+            row = Adw.ActionRow(title=e["name"], subtitle=_("En uso") if profiles.soft_is_active(e) else "")
+            buttons = (
+                    (_("Activar"), lambda _b, e=e: self.app.apply_soft_profile(e), "suggested-action"),)
+            if not e.get("flat"):
+                buttons += (
                     (_("Guardar aquí"), lambda _b, e=e: self._overwrite(e), None),
                     (_("Borrar"), lambda _b, e=e: (profiles.soft_delete(e), self.app.refresh_all()),
-                     "destructive-action")):
+                     "destructive-action"))
+            for label, cb, cls in buttons:
                 b = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
                 if cls:
                     b.add_css_class(cls)
@@ -843,6 +841,7 @@ class EfectosSoftware(Page):
     def _overwrite(self, e):
         profiles.soft_save(e["name"], e["card"], e["label"], self.fx.settings())
         self.app.toast(_("Perfil «{name}» actualizado con los valores actuales.").format(name=e["name"]))
+        self.app.refresh_all()
 
     def _scale_row(self, g, title, sub, lo, hi, fmt, key):
         row = Adw.ActionRow(title=title, subtitle=sub)
