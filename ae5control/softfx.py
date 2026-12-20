@@ -305,6 +305,35 @@ def node_id():
     return None
 
 
+def _streams_in(nid):
+    """Cuántos enlaces llegan ahora a la salida virtual (los reproductores que suenan por ella)."""
+    code, out, _e = system.run(["pw-dump"], timeout=10)
+    if code != 0:
+        return 0
+    try:
+        return sum(1 for o in json.loads(out) if o.get("type") == "PipeWire:Interface:Link"
+                   and (o.get("info") or {}).get("input-node-id") == nid)
+    except ValueError:
+        return 0
+
+
+def release(to_node_id):
+    """Quita el filtro sin cortar a los reproductores: primero pone `to_node_id`
+    como salida predeterminada, espera a que WirePlumber mueva allí los
+    reproductores que sonaban por la salida virtual y solo entonces la quita.
+    (Si se quitaba antes, VLC se detenía.)"""
+    from . import pipewire
+    pipewire.set_default_node("Audio/Sink", to_node_id)
+    nid = None if system.simulated() else node_id()
+    if nid is not None:
+        for _i in range(30):        # hasta 3 s
+            if _streams_in(nid) == 0:
+                break
+            time.sleep(0.1)
+        time.sleep(0.2)
+    stop()
+
+
 def apply_live(s, nid=None):
     """Cambia los controles del filtro en marcha. Devuelve True si se pudo."""
     if system.simulated():
@@ -356,10 +385,12 @@ def route_to(node, ae5_index):
             return pipewire.set_default(nid), ""
     if _is_ae5(node, ae5_index) or not s["enabled"]:
         if running_pid():
-            stop()
+            release(node.id)
         s["active"] = False
         save_settings(s)
         return pipewire.set_default_node("Audio/Sink", node.id), ""
+    if running_pid():
+        release(node.id)    # cambio de una tarjeta a otra: igual, sin cortar
     s["target"] = node.name
     s["active"] = True    # el guardián lo vuelve a poner al iniciar sesión
     save_settings(s)
