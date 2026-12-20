@@ -53,6 +53,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.5.0-beta" date="2026-12-20" type="development">
+      <description>
+        <p>English interface, software effects and per-card profiles for other sound cards, Flatpak package, fixed tray menu, option to show the window at login and short card names.</p>
+        <p xml:lang="es">Interfaz en inglés, efectos por software y perfiles por tarjeta para las demás tarjetas, paquete Flatpak, menú de la bandeja arreglado, opción de mostrar la ventana al iniciar sesión y nombres cortos de las tarjetas.</p>
+      </description>
+    </release>
     <release version="0.1.0-beta" date="2026-12-20" type="development">
       <description>
         <p>First beta.</p>
