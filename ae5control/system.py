@@ -57,7 +57,8 @@ def run(args, input_text=None, timeout=20):
     except FileNotFoundError as e:
         return 127, "", str(e)
     except subprocess.TimeoutExpired:
-        return 124, "", "tiempo agotado"
+        from .i18n import _
+        return 124, "", _("tiempo agotado")
 
 
 def have(cmd):

@@ -2,6 +2,7 @@
 """La tarjeta AE-5: abre sus controles y resume su estado."""
 
 from . import alsa, system, pipewire
+from .i18n import _
 
 # Nombres de controles (los mismos que da `amixer -c N controls`).
 OUTPUT_SELECT = "Output Select"
@@ -24,7 +25,7 @@ class Card:
         self.mixer = None
         self.error = ""
         if not self.info:
-            self.error = "No se encuentra ninguna tarjeta Creative." if index is None else f"No existe la tarjeta {index}."
+            self.error = _("No se encuentra ninguna tarjeta Creative.") if index is None else _("No existe la tarjeta {n}.").format(n=index)
             return
         try:
             if system.simulated():
@@ -102,39 +103,41 @@ class Status:
         """Lista de (gravedad, texto). gravedad: 'error' o 'aviso'."""
         out = []
         if not self.card.ok:
-            out.append(("error", self.card.error or "No se puede abrir la tarjeta."))
+            out.append(("error", self.card.error or _("No se puede abrir la tarjeta.")))
             return out
         if not self.ae5_model:
-            sub = f" (subsistema {self.subsystem})" if self.subsystem else ""
-            out.append(("error", "El driver no trata la tarjeta como AE-5" + sub +
-                        ": faltan la ganancia de auriculares y el filtro. Fuerza el modelo AE-5 en el asistente y reinicia."))
+            sub = _(" (subsistema {s})").format(s=self.subsystem) if self.subsystem else ""
+            out.append(("error", _("El driver no trata la tarjeta como AE-5{sub}: faltan la ganancia de auriculares "
+                                   "y el filtro. Fuerza el modelo AE-5 en el asistente y reinicia.").format(sub=sub)))
         if not self.firmware:
-            out.append(("aviso", "No se encuentra el firmware ctefx (paquete linux-firmware)."))
+            out.append(("aviso", _("No se encuentra el firmware ctefx (paquete linux-firmware).")))
         if not self.front_on:
-            out.append(("error", "El canal «Front» está silenciado: la tarjeta no suena por la toma trasera."))
+            out.append(("error", _("La salida principal («Front» en el driver, que es la toma trasera) está silenciada: la tarjeta no suena.")))
         if self.pw.ok and self.pw.headphones_route:
-            out.append(("error", "En Configuración → Sonido está elegida una salida «Auriculares / …», que silencia «Front». Elige «Línea de salida / Altavoz – CA0132»."))
+            out.append(("error", _("En Configuración → Sonido está elegida una salida «Auriculares / …», que silencia la salida principal («Front»). "
+                                   "Elige «Línea de salida / Altavoz – CA0132».")))
         if self.pw.ok and not self.pw.default_sink:
-            out.append(("aviso", "La AE-5 no es la salida de sonido predeterminada."))
+            out.append(("aviso", _("La AE-5 no es la salida de sonido predeterminada.")))
         if not self.pw.ok:
-            out.append(("aviso", "No se puede consultar PipeWire: " + (self.pw.error or "sin datos")))
+            out.append(("aviso", _("No se puede consultar PipeWire: {e}").format(e=self.pw.error or _("sin datos"))))
         if not self.model_forced:
-            out.append(("aviso", "El modelo AE-5 no está forzado: en algunos arranques la tarjeta se identifica como Sound Blaster Z."))
+            out.append(("aviso", _("El modelo AE-5 no está forzado: en algunos arranques la tarjeta se identifica como Sound Blaster Z.")))
         return out
 
     def report(self):
         c = self.card
         lines = [
-            "AE-5 Control · informe",
+            _("AE-5 Control · informe"),
             f"Kernel: {self.kernel}",
-            f"Empaquetado: {system.packaging()}",
-            f"Tarjeta: {c.info}",
-            f"Subsistema PCI: {self.subsystem or '?'}",
-            f"Modelo AE-5 activo: {self.ae5_model} · forzado: {self.model_forced}",
-            f"Firmware: {self.firmware or 'no encontrado'}",
+            _("Empaquetado: {p}").format(p=system.packaging()),
+            _("Tarjeta: {c}").format(c=c.info),
+            _("Subsistema PCI: {s}").format(s=self.subsystem or "?"),
+            _("Modelo AE-5 activo: {a} · forzado: {f}").format(a=self.ae5_model, f=self.model_forced),
+            _("Firmware: {f}").format(f=self.firmware or _("no encontrado")),
             f"Front: {self.front_on} · Output Select: {self.output_select} · Auto Detect: {self.auto_detect}",
-            f"PipeWire: dispositivo {self.pw.device_id} · salida {self.pw.sink_name} · perfil {self.pw.profile} · rutas {self.pw.routes} · predeterminada {self.pw.default_sink}",
-            "Problemas:",
+            _("PipeWire: dispositivo {d} · salida {s} · perfil {p} · rutas {r} · predeterminada {x}").format(
+                d=self.pw.device_id, s=self.pw.sink_name, p=self.pw.profile, r=self.pw.routes, x=self.pw.default_sink),
+            _("Problemas:"),
         ]
-        lines += [f"  [{g}] {t}" for g, t in self.problems()] or ["  ninguno"]
+        lines += [f"  [{g}] {t}" for g, t in self.problems()] or ["  " + _("ninguno")]
         return "\n".join(lines)

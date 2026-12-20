@@ -4,8 +4,9 @@
 from gi.repository import Adw, Gtk, GLib
 
 from .. import alsa
+from ..i18n import _
 
-MISSING = "No disponible en esta tarjeta"
+MISSING = _("No disponible en esta tarjeta")
 
 
 class Bound:
@@ -30,7 +31,7 @@ class SwitchRow(Bound):
         self.row.connect("notify::active", self._changed)
         self.refresh()
 
-    def _changed(self, *_):
+    def _changed(self, *_a):
         if self._updating:
             return
         self.card.set(self.name, self.row.get_active())
@@ -65,7 +66,7 @@ class ComboRow(Bound):
         self.row.connect("notify::selected", self._changed)
         self.refresh()
 
-    def _changed(self, *_):
+    def _changed(self, *_a):
         if self._updating or not self.items:
             return
         k = self.row.get_selected()
@@ -108,7 +109,7 @@ class ScaleRow(Bound):
         self.scale.connect("value-changed", self._changed)
         self.refresh()
 
-    def _changed(self, *_):
+    def _changed(self, *_a):
         v = int(round(self.scale.get_value()))
         if self.available:
             self.value.set_label(self.fmt(v, self.ci))
@@ -137,7 +138,7 @@ class ScaleRow(Bound):
 
 
 def untested_tag():
-    return Gtk.Label(label="sin probar", css_classes=["tag-untested"], valign=Gtk.Align.CENTER)
+    return Gtk.Label(label=_("sin probar"), css_classes=["tag-untested"], valign=Gtk.Align.CENTER)
 
 
 def group(title, description="", untested=False):

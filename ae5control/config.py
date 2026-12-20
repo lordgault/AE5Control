@@ -26,6 +26,7 @@ DEFAULTS = {
     "active_profile": "",
     "startup_load": "last",         # "none", "last" o "profile:<nombre>"
     "tray": True,                   # icono en la bandeja (lo pone el guardián)
+    "language": "auto",             # "auto" (el del sistema), "es" o "en"
 }
 
 

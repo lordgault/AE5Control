@@ -1,4 +1,4 @@
-# Manifiesto Flatpak de AE-5 Control (v0.1 beta). Sin probar todavía.
+# Manifiesto Flatpak de AE-5 Control. Lo construye GitHub (.github/workflows/flatpak.yml).
 # Compilar e instalar (desde la carpeta del proyecto):
 #   flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.lordgault.AE5Control.yml
 app-id: io.github.lordgault.AE5Control

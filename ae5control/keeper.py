@@ -25,6 +25,7 @@ from gi.repository import GLib
 
 from . import config, pipewire, profiles, system
 from .card import Card, OUTPUT_SELECT, AUTO_DETECT, MIC_BOOST
+from .i18n import _
 
 INTERVAL = 2
 SNAPSHOT_EVERY = 10
@@ -98,24 +99,24 @@ def load_startup(card, cfg):
     """Carga las opciones de sonido elegidas para el inicio. Devuelve un texto."""
     what = cfg.get("startup_load", "last")
     if what == "none":
-        return "sin cambios"
+        return _("sin cambios")
     if what.startswith("profile:"):
         name = what[len("profile:"):]
         try:
             failed = profiles.apply(card, name)
         except (OSError, ValueError):
-            return f"no se encuentra el perfil «{name}»"
+            return _("no se encuentra el perfil «{name}»").format(name=name)
         cfg["active_profile"] = name
         config.save(cfg)
-        return f"perfil «{name}»" + (f" ({len(failed)} controles fallaron)" if failed else "")
+        return _("perfil «{name}»").format(name=name) + (_(" ({n} controles fallaron)").format(n=len(failed)) if failed else "")
     try:
         data = json.loads(last_state_file().read_text())
     except (OSError, ValueError):
-        return "no hay estado guardado todavía"
+        return _("no hay estado guardado todavía")
     for n, v in data.items():
         if v is not None:
             card.set(n, v)
-    return "lo último que se dejó"
+    return _("lo último que se dejó")
 
 
 def open_window():
@@ -165,7 +166,7 @@ class Keeper:
                 return True
             if cfg.get("auto_detect", True) and self.card.has(AUTO_DETECT) and not self.card.get(AUTO_DETECT, True):
                 apply_outputs(self.card, cfg)
-                log("PipeWire había restablecido los ajustes: vueltos a poner.")
+                log(_("PipeWire había restablecido los ajustes: vueltos a poner."))
             self.tick += 1
             if self.tick * INTERVAL >= SNAPSHOT_EVERY:
                 self.tick = 0
@@ -185,7 +186,7 @@ class Keeper:
         apply_outputs(self.card, cfg)
         if cfg.get("keeper_mic_boost"):
             self.card.set(MIC_BOOST, cfg["keeper_mic_boost"])
-        log("Inicio: ajustes de salida aplicados; opciones de sonido: " + load_startup(self.card, cfg) + ".")
+        log(_("Inicio: ajustes de salida aplicados; opciones de sonido: ") + load_startup(self.card, cfg) + ".")
         self.last_snapshot = profiles.capture(self.card)
         if self.tray:
             self.tray.refresh_menu()
@@ -199,30 +200,30 @@ class Keeper:
         cfg = config.load()
         active = cfg.get("active_profile", "")
         prof_items = [MenuItem(n, callback=lambda n=n: self._profile(n), toggle="radio", checked=(n == active))
-                      for n in profiles.list_profiles()] or [MenuItem("(no hay perfiles)", enabled=False)]
+                      for n in profiles.list_profiles()] or [MenuItem(_("(no hay perfiles)"), enabled=False)]
         out = c.get(OUTPUT_SELECT) if ok else None
         fx = bool(c.get(OUTFX, False)) if ok else False
         dev_menus = []
-        for mc, title in (("Audio/Sink", "Salida de sonido"), ("Audio/Source", "Entrada (micrófono)")):
+        for mc, title in (("Audio/Sink", _("Salida de sonido")), ("Audio/Source", _("Entrada (micrófono)"))):
             nodes, default = pipewire.nodes(mc)
             items = [MenuItem(n.description, callback=lambda mc=mc, n=n: pipewire.set_default_node(mc, n.id),
                               toggle="radio", checked=(n.id == default)) for n in nodes] \
-                or [MenuItem("(ninguna)", enabled=False)]
+                or [MenuItem(_("(ninguna)"), enabled=False)]
             dev_menus.append(MenuItem(title, children=items))
         return [
-            MenuItem("Abrir AE-5 Control", callback=open_window),
+            MenuItem(_("Abrir AE-5 Control"), callback=open_window),
             MenuItem(separator=True),
             *dev_menus,
             MenuItem(separator=True),
-            MenuItem("Perfiles", children=prof_items, enabled=ok),
-            MenuItem("Auriculares", callback=lambda: self._output("Headphone"), toggle="radio",
+            MenuItem(_("Perfiles"), children=prof_items, enabled=ok),
+            MenuItem(_("Auriculares"), callback=lambda: self._output("Headphone"), toggle="radio",
                      checked=(out == "Headphone"), enabled=ok),
-            MenuItem("Altavoces", callback=lambda: self._output("Speakers"), toggle="radio",
+            MenuItem(_("Altavoces"), callback=lambda: self._output("Speakers"), toggle="radio",
                      checked=(out == "Speakers"), enabled=ok),
-            MenuItem("Efectos activados", callback=self._toggle_fx, toggle="checkmark", checked=fx,
+            MenuItem(_("Efectos activados"), callback=self._toggle_fx, toggle="checkmark", checked=fx,
                      enabled=ok and c.has(OUTFX)),
             MenuItem(separator=True),
-            MenuItem("Salir (hasta el próximo inicio de sesión)", callback=self.loop.quit),
+            MenuItem(_("Salir (hasta el próximo inicio de sesión)"), callback=self.loop.quit),
         ]
 
     def _profile(self, name):
@@ -230,7 +231,7 @@ class Keeper:
         cfg = config.load()
         cfg["active_profile"] = name
         config.save(cfg)
-        log(f"Perfil «{name}» aplicado desde la bandeja.")
+        log(_("Perfil «{name}» aplicado desde la bandeja.").format(name=name))
 
     def _output(self, mode):
         cfg = config.load()
@@ -258,7 +259,7 @@ class Keeper:
 def main():
     lock = _lock()
     if lock is None:
-        log("Ya hay un guardián en marcha.")
+        log(_("Ya hay un guardián en marcha."))
         return 0
     Keeper().run()
     return 0

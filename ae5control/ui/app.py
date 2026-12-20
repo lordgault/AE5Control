@@ -11,15 +11,16 @@ from gi.repository import Adw, Gtk, Gdk, Gio, GLib  # noqa: E402
 from .. import __version__, card as C, config, profiles, system  # noqa: E402
 from .pages import Inicio, Salidas, Efectos, Ecualizador, Microfono, Perfiles, Diagnostico, Controles  # noqa: E402
 from .wizard import Asistente  # noqa: E402
+from ..i18n import _  # noqa: E402
 
 NAV = [
-    ("AUDIO", None),
+    (_("AUDIO"), None),
     ("inicio", Inicio), ("salidas", Salidas), ("efectos", Efectos), ("eq", Ecualizador),
     ("mic", Microfono), ("perfiles", Perfiles), ("controles", Controles),
-    ("SISTEMA", None),
+    (_("SISTEMA"), None),
     ("diag", Diagnostico), ("asistente", Asistente),
 ]
-NAV_LABELS = {"asistente": "Primer arranque", "controles": "Otras tarjetas"}
+NAV_LABELS = {"asistente": _("Primer arranque"), "controles": _("Otras tarjetas")}
 
 
 class App(Adw.Application):
@@ -77,9 +78,9 @@ class App(Adw.Application):
         self._size_timer = 0
         for prop in ("default-width", "default-height", "maximized"):
             self.win.connect(f"notify::{prop}", self._size_changed)
-        self.win.connect("close-request", lambda *_: (self._save_size(), False)[1])
+        self.win.connect("close-request", lambda *_a: (self._save_size(), False)[1])
 
-    def _size_changed(self, *_):
+    def _size_changed(self, *_a):
         # se guarda medio segundo después de soltar, no en cada píxel del arrastre
         if self._size_timer:
             GLib.source_remove(self._size_timer)
@@ -114,15 +115,15 @@ class App(Adw.Application):
         tv = Adw.ToolbarView()
         hb = Adw.HeaderBar()
         hb.set_title_widget(Adw.WindowTitle(title="AE-5 Control",
-                                            subtitle="Centro de control de la Sound BlasterX AE-5 Plus"))
+                                            subtitle=_("Centro de control de la Sound BlasterX AE-5 Plus")))
         self.pill_out = Gtk.Label()
         self.dev_pop = Gtk.Popover()
         self.dev_pop.connect("show", self._fill_devices)
         self.dev_btn = Gtk.MenuButton(child=self.pill_out, popover=self.dev_pop, css_classes=["pill-menu"],
-                                      tooltip_text="Elegir la tarjeta de salida y de entrada")
+                                      tooltip_text=_("Elegir la tarjeta de salida y de entrada"))
         hb.pack_start(self.dev_btn)
         menu = Gio.Menu()
-        menu.append("Acerca de AE-5 Control", "app.about")
+        menu.append(_("Acerca de AE-5 Control"), "app.about")
         hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu))
         self.pill_state = Gtk.Label(css_classes=["pill"])
         self.pill_prof = Gtk.Label(css_classes=["pill", "pill-accent"])
@@ -176,11 +177,11 @@ class App(Adw.Application):
         self.stack.set_visible_child_name(key)
         self.pages[key].refresh()
 
-    def _fill_devices(self, *_):
+    def _fill_devices(self, *_a):
         from .. import pipewire
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_top=8, margin_bottom=8,
                       margin_start=8, margin_end=8)
-        for mc, title in (("Audio/Sink", "Salida de sonido"), ("Audio/Source", "Entrada (micrófono)")):
+        for mc, title in (("Audio/Sink", _("Salida de sonido")), ("Audio/Source", _("Entrada (micrófono)"))):
             box.append(Gtk.Label(label=title, xalign=0, css_classes=["heading"]))
             nodes, default = pipewire.nodes(mc)
             first = None
@@ -193,10 +194,10 @@ class App(Adw.Application):
                 b.connect("toggled", self._device_chosen, mc, n)
                 box.append(b)
             if not nodes:
-                box.append(Gtk.Label(label="PipeWire no muestra ninguna", xalign=0, css_classes=["dim-label"]))
+                box.append(Gtk.Label(label=_("PipeWire no muestra ninguna"), xalign=0, css_classes=["dim-label"]))
             box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
-        box.append(Gtk.Label(label="La tarjeta elegida pasa a ser la de Ubuntu. Las opciones propias de la AE-5\n"
-                                   "siguen en sus páginas; las de las demás, en «Otras tarjetas».",
+        box.append(Gtk.Label(label=_("La tarjeta elegida pasa a ser la de Ubuntu. Las opciones propias de la AE-5\n"
+                                   "siguen en sus páginas; las de las demás, en «Otras tarjetas»."),
                              xalign=0, css_classes=["dim-label", "caption"]))
         self.dev_pop.set_child(box)
 
@@ -205,9 +206,9 @@ class App(Adw.Application):
         if not btn.get_active():
             return
         if pipewire.set_default_node(mc, node.id):
-            self.toast(f"{'Salida' if mc == 'Audio/Sink' else 'Entrada'}: {node.description}")
+            self.toast((_("Salida: {name}") if mc == "Audio/Sink" else _("Entrada: {name}")).format(name=node.description))
         else:
-            self.toast("No se pudo cambiar la tarjeta.")
+            self.toast(_("No se pudo cambiar la tarjeta."))
         self.refresh_all()
 
     def toast(self, text):
@@ -217,28 +218,29 @@ class App(Adw.Application):
     def refresh_status(self):
         self.status = C.Status(self.card)
         st = self.status
-        mode = {"Headphone": "Auriculares", "Speakers": "Altavoces"}.get(st.output_select, st.output_select or "?")
+        mode = {"Headphone": _("Auriculares"), "Speakers": _("Altavoces")}.get(st.output_select, st.output_select or "?")
         from .. import pipewire
         nodes, default = pipewire.nodes("Audio/Sink")
         cur = next((n for n in nodes if n.id == default), None)
         if cur is not None and self.card.ok and cur.card == self.card.index:
-            self.pill_out.set_label(f"AE-5 Plus · {mode} (trasera)  ▾")
+            self.pill_out.set_label(_("AE-5 Plus · {mode} (trasera)").format(mode=mode) + "  ▾")
         elif cur is not None:
-            self.pill_out.set_label(f"Salida: {cur.description[:40]}  ▾")
+            self.pill_out.set_label(_("Salida: {name}").format(name=cur.description[:40]) + "  ▾")
         else:
-            self.pill_out.set_label("Elegir tarjeta  ▾")
+            self.pill_out.set_label(_("Elegir tarjeta") + "  ▾")
         errors = [t for g, t in st.problems() if g == "error"]
-        self.pill_state.set_label("✓ Tarjeta correcta" if not errors else f"✗ {len(errors)} problema(s)")
+        self.pill_state.set_label(_("✓ Tarjeta correcta") if not errors else "✗ " + _("{n} problema(s)").format(n=len(errors)))
         for c in ("pill-ok", "pill-bad"):
             self.pill_state.remove_css_class(c)
         self.pill_state.add_css_class("pill-ok" if not errors else "pill-bad")
-        prof = config.load().get("active_profile") or "sin perfil"
-        self.pill_prof.set_label(f"Perfil: {prof}")
+        prof = config.load().get("active_profile") or _("sin perfil")
+        self.pill_prof.set_label(_("Perfil: {name}").format(name=prof))
         idx = self.card.index if self.card.ok else "-"
-        sim = " · SIMULADA" if system.simulated() else ""
+        sim = _(" · SIMULADA") if system.simulated() else ""
         self.statusbar.set_label(
-            f"AE-5 Control {__version__} · tarjeta {idx} · modelo {'ae5' if st.ae5_model else '?'} · "
-            f"{system.packaging()} · kernel {st.kernel}{sim}")
+            _("AE-5 Control {v} · tarjeta {idx} · modelo {model} · {pkg} · kernel {kernel}").format(
+                v=__version__, idx=idx, model='ae5' if st.ae5_model else '?', pkg=system.packaging(),
+                kernel=st.kernel) + sim)
 
     def refresh_all(self):
         self.refresh_status()
@@ -253,9 +255,9 @@ class App(Adw.Application):
         config.save(cfg)
         self.refresh_all()
         if failed:
-            self.toast(f"Perfil «{name}» aplicado; {len(failed)} control(es) no se pudieron poner.")
+            self.toast(_("Perfil «{name}» aplicado; {n} control(es) no se pudieron poner.").format(name=name, n=len(failed)))
         else:
-            self.toast(f"Perfil «{name}» aplicado.")
+            self.toast(_("Perfil «{name}» aplicado.").format(name=name))
 
     def undo_fix(self, fx):
         from .. import fixes
@@ -265,12 +267,12 @@ class App(Adw.Application):
         self.toast(msg)
         self.refresh_all()
 
-    def _about(self, *_):
+    def _about(self, *_a):
         about = Adw.AboutWindow(
             transient_for=self.win, application_name="AE-5 Control", application_icon=system.APP_ID,
             version=__version__, developer_name="Patrick",
-            comments="Centro de control para la Creative Sound BlasterX AE-5 Plus en Linux.\n"
-                     "Interfaz inspirada en el aspecto de Project Atlas; código propio.",
+            comments=_("Centro de control para la Creative Sound BlasterX AE-5 Plus en Linux.\n"
+                     "Interfaz inspirada en el aspecto de Project Atlas; código propio."),
             license_type=Gtk.License.GPL_3_0, website="https://github.com/lordgault/AE5Control")
         about.present()
 

@@ -9,6 +9,7 @@ import json
 import re
 
 from . import config
+from .i18n import _
 
 # Controles que entran en un perfil (si la tarjeta los tiene).
 PROFILE_CONTROLS = [
@@ -83,7 +84,7 @@ def export(name, dest):
 def import_file(src):
     data = json.loads(src.read_text())
     if "controls" not in data:
-        raise ValueError("El archivo no es un perfil de AE-5 Control.")
+        raise ValueError(_("El archivo no es un perfil de AE-5 Control."))
     name = data.get("name") or src.stem
     _file(name).write_text(json.dumps(data, indent=2, ensure_ascii=False))
     return name

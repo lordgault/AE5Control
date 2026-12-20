@@ -3,17 +3,18 @@
 
 from gi.repository import Adw, Gtk, Gio, GLib
 
-from .. import card as C, config, pipewire, profiles, fixes, system
+from .. import card as C, config, pipewire, profiles, fixes, system, i18n
+from ..i18n import _
 from .widgets import SwitchRow, ComboRow, ScaleRow, group, untested_tag
 
-GAIN_LABELS = {"Low (16-31 Ohms)": "Baja (16-31 Ω)", "Medium (32-149 Ohms)": "Media (32-149 Ω)",
-               "High (150-600 Ohms)": "Alta (150-600 Ω)"}
-FILTER_LABELS = {"Slow Roll Off": "Caída lenta (Slow Roll Off)", "Minimum Phase": "Fase mínima (Minimum Phase)",
-                 "Fast Roll Off": "Caída rápida (Fast Roll Off)"}
-OUTPUT_LABELS = {"Speakers": "Altavoces", "Headphone": "Auriculares"}
-INPUT_LABELS = {"Microphone": "Micrófono (trasero)", "Line In": "Entrada de línea",
-                "Front Microphone": "Micrófono frontal (no funciona con el driver actual)"}
-SVM_LABELS = {"Normal": "Normal", "Loud": "Alto (Loud)", "Night": "Noche (Night)"}
+GAIN_LABELS = {"Low (16-31 Ohms)": _("Baja (16-31 Ω)"), "Medium (32-149 Ohms)": _("Media (32-149 Ω)"),
+               "High (150-600 Ohms)": _("Alta (150-600 Ω)")}
+FILTER_LABELS = {"Slow Roll Off": _("Caída lenta (Slow Roll Off)"), "Minimum Phase": _("Fase mínima (Minimum Phase)"),
+                 "Fast Roll Off": _("Caída rápida (Fast Roll Off)")}
+OUTPUT_LABELS = {"Speakers": _("Altavoces"), "Headphone": _("Auriculares")}
+INPUT_LABELS = {"Microphone": _("Micrófono (trasero)"), "Line In": _("Entrada de línea"),
+                "Front Microphone": _("Micrófono frontal (no funciona con el driver actual)")}
+SVM_LABELS = {"Normal": "Normal", "Loud": _("Alto (Loud)"), "Night": _("Noche (Night)")}
 
 
 def pct(v, ci):
@@ -69,8 +70,8 @@ class Page:
 
 class Inicio(Page):
     icon = "go-home-symbolic"
-    title = "Inicio"
-    subtitle = "Estado de la tarjeta, volumen y perfiles rápidos."
+    title = _("Inicio")
+    subtitle = _("Estado de la tarjeta, volumen y perfiles rápidos.")
 
     def build(self):
         self.hero_group = self.add(Adw.PreferencesGroup())
@@ -81,8 +82,8 @@ class Inicio(Page):
         self.hero_text = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
         hb.append(self.hero_title)
         hb.append(self.hero_text)
-        btn = Gtk.Button(label="Comprobar ahora", valign=Gtk.Align.CENTER)
-        btn.connect("clicked", lambda *_: self.app.refresh_all())
+        btn = Gtk.Button(label=_("Comprobar ahora"), valign=Gtk.Align.CENTER)
+        btn.connect("clicked", lambda *_a: self.app.refresh_all())
         self.hero.append(self.hero_icon)
         self.hero.append(hb)
         self.hero.append(btn)
@@ -91,7 +92,7 @@ class Inicio(Page):
         tiles = self.add(Adw.PreferencesGroup())
         self.grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True)
         self.tiles = {}
-        for i, key in enumerate(("Modelo del driver", "Firmware / DSP", "Canal «Front»", "Ajustes de salida")):
+        for i, key in enumerate((_("Modelo del driver"), _("Firmware / DSP"), _("Salida principal"), _("Ajustes de salida"))):
             t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card", "tile"])
             t.append(Gtk.Label(label=key, xalign=0, css_classes=["dim-label", "caption"]))
             v = Gtk.Label(xalign=0, css_classes=["tile-value"])
@@ -102,15 +103,15 @@ class Inicio(Page):
             self.tiles[key] = (t, v, d)
         tiles.add(self.grid)
 
-        vol = self.add(group("Volumen", "Volumen de PipeWire de la AE-5."))
-        self.out_row = Adw.ActionRow(title="Salida")
+        vol = self.add(group(_("Volumen"), _("Volumen de PipeWire de la AE-5.")))
+        self.out_row = Adw.ActionRow(title=_("Salida"))
         self.out_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
         self.out_scale.set_draw_value(False)
         self.out_scale.set_size_request(300, -1)
         self.out_val = Gtk.Label(css_classes=["value-label"], width_chars=6, xalign=1)
         self.out_row.add_suffix(self.out_scale)
         self.out_row.add_suffix(self.out_val)
-        self.in_row = Adw.ActionRow(title="Entrada")
+        self.in_row = Adw.ActionRow(title=_("Entrada"))
         self.in_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
         self.in_scale.set_draw_value(False)
         self.in_scale.set_size_request(300, -1)
@@ -123,7 +124,7 @@ class Inicio(Page):
         self.out_scale.connect("value-changed", self._vol_changed, "sink")
         self.in_scale.connect("value-changed", self._vol_changed, "source")
 
-        self.prof_group = self.add(group("Perfiles rápidos", "Cada perfil guarda efectos, ecualizador, micrófono y ajustes de auriculares."))
+        self.prof_group = self.add(group(_("Perfiles rápidos"), _("Cada perfil guarda efectos, ecualizador, micrófono y ajustes de auriculares.")))
         self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, column_spacing=8, row_spacing=8)
         self.prof_group.add(self.flow)
 
@@ -146,18 +147,18 @@ class Inicio(Page):
         if errors:
             self.hero.add_css_class("hero-error")
             self.hero_icon.set_from_icon_name("dialog-error-symbolic")
-            self.hero_title.set_label("Hay algo que impide que suene bien")
+            self.hero_title.set_label(_("Hay algo que impide que suene bien"))
             self.hero_text.set_label("\n".join(errors))
         elif warns:
             self.hero.add_css_class("hero-warn")
             self.hero_icon.set_from_icon_name("dialog-warning-symbolic")
-            self.hero_title.set_label("Suena, con avisos")
+            self.hero_title.set_label(_("Suena, con avisos"))
             self.hero_text.set_label("\n".join(warns))
         else:
             self.hero.add_css_class("hero-ok")
             self.hero_icon.set_from_icon_name("audio-volume-high-symbolic")
-            self.hero_title.set_label("Todo en orden")
-            self.hero_text.set_label("La tarjeta está reconocida como AE-5, la salida es la correcta y «Front» está activado.")
+            self.hero_title.set_label(_("Todo en orden"))
+            self.hero_text.set_label(_("La tarjeta está reconocida como AE-5, la ruta de PipeWire es la correcta y la salida principal («Front») está activada."))
 
         def tile(key, good, value, detail):
             t, v, d = self.tiles[key]
@@ -167,22 +168,23 @@ class Inicio(Page):
                 v.remove_css_class(c)
             v.add_css_class("good" if good else "bad")
 
-        tile("Modelo del driver", st.ae5_model, "AE-5 ✓" if st.ae5_model else "No es AE-5 ✗",
-             "Controles «AE-5: …» presentes" if st.ae5_model else f"Subsistema {st.subsystem or '?'}")
-        tile("Firmware / DSP", bool(st.firmware), (st.firmware or "No encontrado"), "linux-firmware")
-        tile("Canal «Front»", st.front_on, "Activado ✓" if st.front_on else "Silenciado ✗", "Por él sale la toma trasera")
+        tile(_("Modelo del driver"), st.ae5_model, "AE-5 ✓" if st.ae5_model else _("No es AE-5 ✗"),
+             _("Controles «AE-5: …» presentes") if st.ae5_model else _("Subsistema {s}").format(s=st.subsystem or '?'))
+        tile(_("Firmware / DSP"), bool(st.firmware), (st.firmware or _("No encontrado")), "linux-firmware")
+        tile(_("Salida principal"), st.front_on, _("Activada ✓") if st.front_on else _("Silenciada ✗"),
+             _("«Front» en el driver: la toma trasera de la tarjeta"))
         ok_out = st.auto_detect
-        tile("Ajustes de salida", ok_out, ("Aplicados ✓" if ok_out else "Restablecidos ✗"),
+        tile(_("Ajustes de salida"), ok_out, (_("Aplicados ✓") if ok_out else _("Restablecidos ✗")),
              f"Output Select: {OUTPUT_LABELS.get(st.output_select, st.output_select or '?')}")
 
         self._vol_updating = True
-        v, _ = pipewire.get_volume(st.pw.sink_id)
-        self.out_row.set_subtitle(st.pw.sink_name or "PipeWire no muestra la salida")
+        v, _m = pipewire.get_volume(st.pw.sink_id)
+        self.out_row.set_subtitle(st.pw.sink_name or _("PipeWire no muestra la salida"))
         self.out_scale.set_sensitive(v is not None)
         if v is not None:
             self.out_scale.set_value(round(v * 100))
-        v, _ = pipewire.get_volume(st.pw.source_id)
-        self.in_row.set_subtitle(st.pw.source_name or "PipeWire no muestra la entrada")
+        v, _m = pipewire.get_volume(st.pw.source_id)
+        self.in_row.set_subtitle(st.pw.source_name or _("PipeWire no muestra la entrada"))
         self.in_scale.set_sensitive(v is not None)
         if v is not None:
             self.in_scale.set_value(round(v * 100))
@@ -202,11 +204,11 @@ class Inicio(Page):
 
 class Salidas(Page):
     icon = "audio-speakers-symbolic"
-    title = "Salidas"
-    subtitle = "Auriculares o altavoces, ganancia, filtro del DAC y gestión de graves. Solo tomas traseras: el panel frontal de la caja no funciona con el driver actual."
+    title = _("Salidas")
+    subtitle = _("Auriculares o altavoces, ganancia, filtro del DAC y gestión de graves. Solo tomas traseras: el panel frontal de la caja no funciona con el driver actual.")
 
     def build(self):
-        g = self.add(group("Salida"))
+        g = self.add(group(_("Salida")))
 
         def out_changed(v):
             cfg = config.load()
@@ -219,63 +221,63 @@ class Salidas(Page):
             cfg["auto_detect"] = v
             config.save(cfg)
 
-        self.bind(ComboRow(self.card, C.OUTPUT_SELECT, "Salida activa", "Output Select · el guardián la mantiene",
+        self.bind(ComboRow(self.card, C.OUTPUT_SELECT, _("Salida activa"), _("Output Select · el guardián la mantiene"),
                            OUTPUT_LABELS, out_changed), g)
-        self.bind(SwitchRow(self.card, C.AUTO_DETECT, "Cambiar solo al enchufar",
-                            "HP/Speaker Auto Detect · necesario para que suenen los auriculares", ad_changed), g)
+        self.bind(SwitchRow(self.card, C.AUTO_DETECT, _("Cambiar solo al enchufar"),
+                            _("HP/Speaker Auto Detect · necesario para que suenen los auriculares"), ad_changed), g)
 
-        g = self.add(group("Auriculares", "Controles propios de la AE-5."))
-        self.bind(ComboRow(self.card, C.HP_GAIN, "Ganancia de auriculares", "Elige según la impedancia de tus auriculares", GAIN_LABELS), g)
-        self.bind(ComboRow(self.card, C.SOUND_FILTER, "Filtro de sonido del DAC", "Filtro de interpolación del convertidor", FILTER_LABELS), g)
+        g = self.add(group(_("Auriculares"), _("Controles propios de la AE-5.")))
+        self.bind(ComboRow(self.card, C.HP_GAIN, _("Ganancia de auriculares"), _("Elige según la impedancia de tus auriculares"), GAIN_LABELS), g)
+        self.bind(ComboRow(self.card, C.SOUND_FILTER, _("Filtro de sonido del DAC"), _("Filtro de interpolación del convertidor"), FILTER_LABELS), g)
 
-        g = self.add(group("Altavoces", "Se usa al elegir «Altavoces». Para 5.1, PipeWire debe tener el perfil de 5.1.", untested=True))
-        self.bind(ComboRow(self.card, "Surround Channel Config", "Canales"), g)
-        self.bind(SwitchRow(self.card, "Full-Range Front Speakers", "Delanteros de rango completo", "Desactívalo si no reproducen graves"), g)
-        self.bind(SwitchRow(self.card, "Full-Range Rear Speakers", "Traseros de rango completo"), g)
-        self.bind(SwitchRow(self.card, "Bass Redirection", "Redirección de graves", "Envía los graves al subwoofer"), g)
-        self.bind(ScaleRow(self.card, "Bass Redirection Crossover", "Corte de graves", "Valor del driver (unidad sin comprobar)", raw), g)
+        g = self.add(group(_("Altavoces"), _("Se usa al elegir «Altavoces». Para 5.1, PipeWire debe tener el perfil de 5.1."), untested=True))
+        self.bind(ComboRow(self.card, "Surround Channel Config", _("Canales")), g)
+        self.bind(SwitchRow(self.card, "Full-Range Front Speakers", _("Delanteros de rango completo"), _("Desactívalo si no reproducen graves")), g)
+        self.bind(SwitchRow(self.card, "Full-Range Rear Speakers", _("Traseros de rango completo")), g)
+        self.bind(SwitchRow(self.card, "Bass Redirection", _("Redirección de graves"), _("Envía los graves al subwoofer")), g)
+        self.bind(ScaleRow(self.card, "Bass Redirection Crossover", _("Corte de graves"), _("Valor del driver (unidad sin comprobar)"), raw), g)
 
 
 class Efectos(Page):
     icon = "starred-symbolic"
-    title = "Efectos"
-    subtitle = "Se procesan en el DSP de la tarjeta: no gastan CPU."
+    title = _("Efectos")
+    subtitle = _("Se procesan en el DSP de la tarjeta: no gastan CPU.")
 
     FX = [
-        ("Surround", "Surround", "Abre el sonido estéreo."),
-        ("Crystalizer", "Crystalizer", "Devuelve brillo al audio comprimido."),
-        ("Dialog Plus", "Dialog Plus", "Refuerza las voces."),
-        ("Smart Volume", "Smart Volume", "Iguala el volumen entre escenas."),
-        ("X-Bass", "X-Bass", "Refuerza los graves."),
+        ("Surround", "Surround", _("Abre el sonido estéreo.")),
+        ("Crystalizer", "Crystalizer", _("Devuelve brillo al audio comprimido.")),
+        ("Dialog Plus", "Dialog Plus", _("Refuerza las voces.")),
+        ("Smart Volume", "Smart Volume", _("Iguala el volumen entre escenas.")),
+        ("X-Bass", "X-Bass", _("Refuerza los graves.")),
     ]
 
     def build(self):
-        g = self.add(group("Procesado de efectos"))
-        self.bind(SwitchRow(self.card, "Enable OutFX Playback Switch", "Efectos activados", "Interruptor general de los efectos de salida"), g)
+        g = self.add(group(_("Procesado de efectos")))
+        self.bind(SwitchRow(self.card, "Enable OutFX Playback Switch", _("Efectos activados"), _("Interruptor general de los efectos de salida")), g)
         for key, title, desc in self.FX:
             g = self.add(group(title, desc, untested=True))
-            self.bind(SwitchRow(self.card, f"FX: {key} Playback Switch", "Activado"), g)
-            self.bind(ScaleRow(self.card, f"FX: {key} Playback Volume", "Intensidad", fmt=raw), g)
+            self.bind(SwitchRow(self.card, f"FX: {key} Playback Switch", _("Activado")), g)
+            self.bind(ScaleRow(self.card, f"FX: {key} Playback Volume", _("Intensidad"), fmt=raw), g)
             if key == "Smart Volume":
-                self.bind(ComboRow(self.card, "FX: Smart Volume Setting", "Modo", labels=SVM_LABELS), g)
+                self.bind(ComboRow(self.card, "FX: Smart Volume Setting", _("Modo"), labels=SVM_LABELS), g)
             if key == "X-Bass":
-                self.bind(ScaleRow(self.card, "FX: X-Bass Crossover Playback Volume", "Corte", "Valor del driver (unidad sin comprobar)", raw), g)
+                self.bind(ScaleRow(self.card, "FX: X-Bass Crossover Playback Volume", _("Corte"), _("Valor del driver (unidad sin comprobar)"), raw), g)
 
 
 class Ecualizador(Page):
     icon = "multimedia-volume-control-symbolic"
-    title = "Ecualizador"
-    subtitle = "10 bandas en el DSP de la tarjeta, de −24 a +24 dB (rango del driver)."
+    title = _("Ecualizador")
+    subtitle = _("10 bandas en el DSP de la tarjeta, de −24 a +24 dB (rango del driver).")
     # El driver no dice la frecuencia de cada banda; estas son las habituales de un
     # ecualizador de 10 bandas y están sin comprobar.
     FREQS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
 
     def build(self):
-        g = self.add(group("Ecualizador", untested=True))
-        self.bind(SwitchRow(self.card, "FX: Equalizer Playback Switch", "Activado"), g)
-        self.preset = self.bind(ComboRow(self.card, "FX: Equalizer Preset Switch", "Preset de fábrica",
-                                         on_change=lambda *_: GLib.timeout_add(150, self._refresh_bands)), g)
-        flat = Gtk.Button(label="Poner a 0 dB", valign=Gtk.Align.CENTER)
+        g = self.add(group(_("Ecualizador"), untested=True))
+        self.bind(SwitchRow(self.card, "FX: Equalizer Playback Switch", _("Activado")), g)
+        self.preset = self.bind(ComboRow(self.card, "FX: Equalizer Preset Switch", _("Preset de fábrica"),
+                                         on_change=lambda *_a: GLib.timeout_add(150, self._refresh_bands)), g)
+        flat = Gtk.Button(label=_("Poner a 0 dB"), valign=Gtk.Align.CENTER)
         flat.connect("clicked", self._flat)
         self.preset.row.add_suffix(flat)
         bands = Gtk.Box(spacing=6, homogeneous=True, css_classes=["card", "eq-box"])
@@ -297,7 +299,7 @@ class Ecualizador(Page):
             bands.append(col)
             self.bands.append((name, sc, val))
             sc.connect("value-changed", self._band_changed, name, val)
-        g2 = self.add(Adw.PreferencesGroup(description="Frecuencias de las bandas: las habituales, sin comprobar (el driver no las indica)."))
+        g2 = self.add(Adw.PreferencesGroup(description=_("Frecuencias de las bandas: las habituales, sin comprobar (el driver no las indica).")))
         g2.add(bands)
         self._upd = False
 
@@ -311,8 +313,8 @@ class Ecualizador(Page):
         if not self._upd:
             self.card.set(name, int(sc.get_value()))
 
-    def _flat(self, *_):
-        for name, sc, _ in self.bands:
+    def _flat(self, *_a):
+        for name, sc, _v in self.bands:
             if self.card.has(name):
                 sc.set_value(24)
 
@@ -332,71 +334,95 @@ class Ecualizador(Page):
 
 class Microfono(Page):
     icon = "audio-input-microphone-symbolic"
-    title = "Micrófono"
-    subtitle = "Entrada, ganancia y efectos de voz de la tarjeta."
+    title = _("Micrófono")
+    subtitle = _("Entrada, ganancia y efectos de voz de la tarjeta.")
 
     def build(self):
-        g = self.add(group("Entrada"))
-        self.bind(ComboRow(self.card, "Input Source", "Fuente", "Input Source", INPUT_LABELS), g)
-        self.bind(ComboRow(self.card, C.MIC_BOOST, "Ganancia del micrófono", "Mic Boost"), g)
-        self.bind(ScaleRow(self.card, "Capture Volume", "Volumen de captura", fmt=pct), g)
-        self.bind(SwitchRow(self.card, "What U Hear Capture Switch", "Grabar lo que suena", "What U Hear"), g)
-        g = self.add(group("Efectos de voz", untested=True))
-        self.bind(SwitchRow(self.card, "Enable InFX Capture Switch", "Efectos de entrada activados"), g)
-        self.bind(SwitchRow(self.card, "FX: Noise Reduction Capture Switch", "Reducción de ruido", "Noise Reduction"), g)
-        self.bind(SwitchRow(self.card, "FX: Voice Focus Capture Switch", "Enfoque de voz", "Voice Focus"), g)
-        self.bind(ScaleRow(self.card, "Wedge Angle Capture Volume", "Ángulo del enfoque", "Wedge Angle", lambda v, ci: f"{v}°"), g)
-        self.bind(SwitchRow(self.card, "FX: Mic SVM Capture Switch", "Volumen inteligente del micro", "Mic SVM"), g)
-        self.bind(ScaleRow(self.card, "SVM Level Capture Volume", "Nivel", "SVM Level", raw), g)
-        self.bind(SwitchRow(self.card, "VoiceFX Capture Switch", "Cambio de voz", "VoiceFX"), g)
+        g = self.add(group(_("Entrada")))
+        self.bind(ComboRow(self.card, "Input Source", _("Fuente"), "Input Source", INPUT_LABELS), g)
+        self.bind(ComboRow(self.card, C.MIC_BOOST, _("Ganancia del micrófono"), _("Mic Boost")), g)
+        self.bind(ScaleRow(self.card, "Capture Volume", _("Volumen de captura"), fmt=pct), g)
+        self.bind(SwitchRow(self.card, "What U Hear Capture Switch", _("Grabar lo que suena"), _("What U Hear")), g)
+        g = self.add(group(_("Efectos de voz"), untested=True))
+        self.bind(SwitchRow(self.card, "Enable InFX Capture Switch", _("Efectos de entrada activados")), g)
+        self.bind(SwitchRow(self.card, "FX: Noise Reduction Capture Switch", _("Reducción de ruido"), _("Noise Reduction")), g)
+        self.bind(SwitchRow(self.card, "FX: Voice Focus Capture Switch", _("Enfoque de voz"), _("Voice Focus")), g)
+        self.bind(ScaleRow(self.card, "Wedge Angle Capture Volume", _("Ángulo del enfoque"), _("Wedge Angle"), lambda v, ci: f"{v}°"), g)
+        self.bind(SwitchRow(self.card, "FX: Mic SVM Capture Switch", _("Volumen inteligente del micro"), _("Mic SVM")), g)
+        self.bind(ScaleRow(self.card, "SVM Level Capture Volume", _("Nivel"), _("SVM Level"), raw), g)
+        self.bind(SwitchRow(self.card, "VoiceFX Capture Switch", _("Cambio de voz"), _("VoiceFX")), g)
 
 
 class Perfiles(Page):
     icon = "view-grid-symbolic"
-    title = "Perfiles"
-    subtitle = "Guarda y recupera de golpe efectos, ecualizador, micrófono y ajustes de auriculares, y elige qué se carga al iniciar el sistema."
+    title = _("Perfiles")
+    subtitle = _("Guarda y recupera de golpe efectos, ecualizador, micrófono y ajustes de auriculares, y elige qué se carga al iniciar el sistema.")
 
     def build(self):
-        g = self.add(group("Nuevo perfil"))
-        self.entry = Adw.EntryRow(title="Nombre (p. ej. Juegos, Música, Cine)")
-        save = Gtk.Button(label="Guardar lo actual", valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
+        g = self.add(group(_("Nuevo perfil")))
+        self.entry = Adw.EntryRow(title=_("Nombre (p. ej. Juegos, Música, Cine)"))
+        save = Gtk.Button(label=_("Guardar lo actual"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
         save.connect("clicked", self._save)
         self.entry.add_suffix(save)
         g.add(self.entry)
-        self.list_group = self.add(group("Perfiles guardados"))
+        self.list_group = self.add(group(_("Perfiles guardados")))
         self.rows = []
         self._build_startup()
-        g = self.add(group("Copias"))
-        row = Adw.ActionRow(title="Importar un perfil", subtitle="Archivo .json exportado desde AE-5 Control")
-        b = Gtk.Button(label="Importar…", valign=Gtk.Align.CENTER)
+        self._build_language()
+        g = self.add(group(_("Copias")))
+        row = Adw.ActionRow(title=_("Importar un perfil"), subtitle=_("Archivo .json exportado desde AE-5 Control"))
+        b = Gtk.Button(label=_("Importar…"), valign=Gtk.Align.CENTER)
         b.connect("clicked", self._import)
         row.add_suffix(b)
         g.add(row)
 
     def _build_startup(self):
-        g = self.add(group("Inicio con el sistema",
-                           "Al iniciar sesión, el guardián carga tus opciones de sonido y pone el icono en la bandeja."))
-        self.autostart = Adw.SwitchRow(title="Iniciar con el sistema",
-                                       subtitle="Guardián en segundo plano: mantiene la salida de auriculares")
+        g = self.add(group(_("Inicio con el sistema"),
+                           _("Al iniciar sesión, el guardián carga tus opciones de sonido y pone el icono en la bandeja.")))
+        self.autostart = Adw.SwitchRow(title=_("Iniciar con el sistema"),
+                                       subtitle=_("Guardián en segundo plano: mantiene la salida de auriculares"))
         self.autostart.connect("notify::active", self._autostart_changed)
         g.add(self.autostart)
-        self.tray_row = Adw.SwitchRow(title="Icono en la bandeja del sistema",
-                                      subtitle="En Ubuntu lo muestra la extensión «Ubuntu AppIndicators»")
+        self.tray_row = Adw.SwitchRow(title=_("Icono en la bandeja del sistema"),
+                                      subtitle=_("En Ubuntu lo muestra la extensión «Ubuntu AppIndicators»"))
         self.tray_row.connect("notify::active", self._tray_changed)
         g.add(self.tray_row)
         self.startup_model = Gtk.StringList()
-        self.startup_row = Adw.ComboRow(title="Al iniciar sesión, cargar", model=self.startup_model)
+        self.startup_row = Adw.ComboRow(title=_("Al iniciar sesión, cargar"), model=self.startup_model)
         self.startup_row.connect("notify::selected", self._startup_changed)
         g.add(self.startup_row)
         self.startup_values = []
         self._st_upd = False
+
+    def _build_language(self):
+        g = self.add(group(_("Programa")))
+        self.lang_values = ["auto"] + list(i18n.LANGS)
+        labels = [_("Automático")] + list(i18n.LANGS.values())
+        self.lang_row = Adw.ComboRow(title=_("Idioma de la interfaz"),
+                                     subtitle=_("«Automático» sigue el idioma del sistema. Se aplica al volver a abrir el programa"),
+                                     model=Gtk.StringList.new(labels))
+        cur = config.load().get("language", "auto")
+        self.lang_row.set_selected(self.lang_values.index(cur) if cur in self.lang_values else 0)
+        self.lang_row.connect("notify::selected", self._language_changed)
+        g.add(self.lang_row)
+
+    def _language_changed(self, *_args):
+        k = self.lang_row.get_selected()
+        if not 0 <= k < len(self.lang_values):
+            return
+        cfg = config.load()
+        cfg["language"] = self.lang_values[k]
+        config.save(cfg)
+        if system.KEEPER_AUTOSTART.exists():
+            self._restart_keeper()   # el menú de la bandeja cambia de idioma ya
+        self.app.toast(_("Idioma guardado. Cierra y vuelve a abrir AE-5 Control para verlo."))
 
     def _restart_keeper(self):
         from .. import keeper
         keeper.stop()
         GLib.timeout_add(600, lambda: (fixes.start_keeper_now(), False)[1])
 
-    def _autostart_changed(self, *_):
+    def _autostart_changed(self, *_a):
         if self._st_upd:
             return
         fx = fixes.Keeper(self.card, self.app.status)
@@ -405,7 +431,7 @@ class Perfiles(Page):
         self.app.toast(msg)
         self.app.refresh_all()
 
-    def _tray_changed(self, *_):
+    def _tray_changed(self, *_a):
         if self._st_upd:
             return
         cfg = config.load()
@@ -414,7 +440,7 @@ class Perfiles(Page):
         if system.KEEPER_AUTOSTART.exists():
             self._restart_keeper()
 
-    def _startup_changed(self, *_):
+    def _startup_changed(self, *_a):
         if self._st_upd:
             return
         k = self.startup_row.get_selected()
@@ -432,27 +458,27 @@ class Perfiles(Page):
         self.tray_row.set_sensitive(on)
         self.startup_row.set_sensitive(on)
         self.startup_values = ["none", "last"] + [f"profile:{n}" for n in profiles.list_profiles()]
-        labels = ["No cambiar nada", "Lo último que dejé"] + [f"Perfil «{n}»" for n in profiles.list_profiles()]
+        labels = [_("No cambiar nada"), _("Lo último que dejé")] + [_("Perfil «{name}»").format(name=n) for n in profiles.list_profiles()]
         self.startup_model.splice(0, self.startup_model.get_n_items(), labels)
         cur = cfg.get("startup_load", "last")
         self.startup_row.set_selected(self.startup_values.index(cur) if cur in self.startup_values else 1)
         self._st_upd = False
 
-    def _save(self, *_):
+    def _save(self, *_a):
         name = self.entry.get_text().strip()
         if not name:
-            self.app.toast("Escribe un nombre para el perfil.")
+            self.app.toast(_("Escribe un nombre para el perfil."))
             return
         profiles.save(self.card, name)
         cfg = config.load()
         cfg["active_profile"] = name
         config.save(cfg)
         self.entry.set_text("")
-        self.app.toast(f"Perfil «{name}» guardado.")
+        self.app.toast(_("Perfil «{name}» guardado.").format(name=name))
         self.app.refresh_all()
 
-    def _import(self, *_):
-        dlg = Gtk.FileDialog(title="Importar perfil")
+    def _import(self, *_a):
+        dlg = Gtk.FileDialog(title=_("Importar perfil"))
         dlg.open(self.app.win, None, self._import_done)
 
     def _import_done(self, dlg, res):
@@ -463,13 +489,13 @@ class Perfiles(Page):
         from pathlib import Path
         try:
             name = profiles.import_file(Path(f.get_path()))
-            self.app.toast(f"Perfil «{name}» importado.")
+            self.app.toast(_("Perfil «{name}» importado.").format(name=name))
         except (OSError, ValueError) as e:
-            self.app.toast(f"No se pudo importar: {e}")
+            self.app.toast(_("No se pudo importar: {e}").format(e=e))
         self.app.refresh_all()
 
     def _export(self, name):
-        dlg = Gtk.FileDialog(title="Exportar perfil", initial_name=f"{name}.json")
+        dlg = Gtk.FileDialog(title=_("Exportar perfil"), initial_name=f"{name}.json")
 
         def done(d, res):
             try:
@@ -478,12 +504,12 @@ class Perfiles(Page):
                 return
             from pathlib import Path
             profiles.export(name, Path(f.get_path()))
-            self.app.toast("Perfil exportado.")
+            self.app.toast(_("Perfil exportado."))
         dlg.save(self.app.win, None, done)
 
     def _delete(self, name):
         profiles.delete(name)
-        self.app.toast(f"Perfil «{name}» borrado.")
+        self.app.toast(_("Perfil «{name}» borrado.").format(name=name))
         self.app.refresh_all()
 
     def refresh(self):
@@ -493,11 +519,11 @@ class Perfiles(Page):
         self.rows = []
         active = config.load().get("active_profile", "")
         for name in profiles.list_profiles():
-            row = Adw.ActionRow(title=name, subtitle="Activo" if name == active else "")
-            for label, cb, cls in (("Activar", lambda _b, n=name: self.app.apply_profile(n), "suggested-action"),
-                                   ("Guardar aquí", lambda _b, n=name: self._overwrite(n), None),
-                                   ("Exportar…", lambda _b, n=name: self._export(n), None),
-                                   ("Borrar", lambda _b, n=name: self._delete(n), "destructive-action")):
+            row = Adw.ActionRow(title=name, subtitle=_("Activo") if name == active else "")
+            for label, cb, cls in ((_("Activar"), lambda _b, n=name: self.app.apply_profile(n), "suggested-action"),
+                                   (_("Guardar aquí"), lambda _b, n=name: self._overwrite(n), None),
+                                   (_("Exportar…"), lambda _b, n=name: self._export(n), None),
+                                   (_("Borrar"), lambda _b, n=name: self._delete(n), "destructive-action")):
                 b = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
                 if cls:
                     b.add_css_class(cls)
@@ -508,34 +534,34 @@ class Perfiles(Page):
 
     def _overwrite(self, name):
         profiles.save(self.card, name)
-        self.app.toast(f"Perfil «{name}» actualizado con los valores actuales.")
+        self.app.toast(_("Perfil «{name}» actualizado con los valores actuales.").format(name=name))
 
 
 class Diagnostico(Page):
     icon = "dialog-information-symbolic"
-    title = "Diagnóstico"
-    subtitle = "Qué ve el sistema y qué ha cambiado el programa. Todo se puede deshacer."
+    title = _("Diagnóstico")
+    subtitle = _("Qué ve el sistema y qué ha cambiado el programa. Todo se puede deshacer.")
 
     def build(self):
-        self.state_group = self.add(group("Estado"))
+        self.state_group = self.add(group(_("Estado")))
         self.state_rows = []
-        self.fix_group = self.add(group("Cambios del programa", "Arreglos del asistente que están aplicados."))
+        self.fix_group = self.add(group(_("Cambios del programa"), _("Arreglos del asistente que están aplicados.")))
         self.fix_rows = []
-        g = self.add(group("Herramientas"))
-        row = Adw.ActionRow(title="Copiar informe", subtitle="Para pegarlo cuando pidas ayuda")
-        b = Gtk.Button(label="Copiar", valign=Gtk.Align.CENTER)
+        g = self.add(group(_("Herramientas")))
+        row = Adw.ActionRow(title=_("Copiar informe"), subtitle=_("Para pegarlo cuando pidas ayuda"))
+        b = Gtk.Button(label=_("Copiar"), valign=Gtk.Align.CENTER)
         b.connect("clicked", self._copy)
         row.add_suffix(b)
         g.add(row)
-        row = Adw.ActionRow(title="Asistente de primer arranque", subtitle="Revisa el sistema y propone los arreglos")
-        b = Gtk.Button(label="Abrir", valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
-        b.connect("clicked", lambda *_: self.app.show_page("asistente"))
+        row = Adw.ActionRow(title=_("Asistente de primer arranque"), subtitle=_("Revisa el sistema y propone los arreglos"))
+        b = Gtk.Button(label=_("Abrir"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
+        b.connect("clicked", lambda *_a: self.app.show_page("asistente"))
         row.add_suffix(b)
         g.add(row)
 
-    def _copy(self, *_):
+    def _copy(self, *_a):
         self.app.win.get_clipboard().set(self.app.status.report())
-        self.app.toast("Informe copiado.")
+        self.app.toast(_("Informe copiado."))
 
     def refresh(self):
         st = self.app.status
@@ -545,19 +571,19 @@ class Diagnostico(Page):
         info = self.card.info or {}
         data = [
             ("Kernel", st.kernel),
-            ("Tarjeta", f"ALSA {info.get('index', '?')} · {info.get('codec', 'no encontrada')}"),
-            ("Subsistema PCI", st.subsystem or "?"),
-            ("Modelo AE-5", ("activo" if st.ae5_model else "NO activo") + (" · forzado" if st.model_forced else " · sin forzar")),
-            ("Firmware", st.firmware or "no encontrado"),
-            ("PipeWire", f"{st.pw.sink_name or '-'} · {', '.join(st.pw.routes) or 'sin ruta'}"),
-            ("Empaquetado", system.packaging()),
+            (_("Tarjeta"), f"ALSA {info.get('index', '?')} · {info.get('codec', _('no encontrada'))}"),
+            (_("Subsistema PCI"), st.subsystem or "?"),
+            (_("Modelo AE-5"), (_("activo") if st.ae5_model else _("NO activo")) + (_(" · forzado") if st.model_forced else _(" · sin forzar"))),
+            ("Firmware", st.firmware or _("no encontrado")),
+            ("PipeWire", f"{st.pw.sink_name or '-'} · {', '.join(st.pw.routes) or _('sin ruta')}"),
+            (_("Empaquetado"), system.packaging()),
         ]
         for k, v in data:
             r = Adw.ActionRow(title=k, subtitle=v, subtitle_selectable=True)
             self.state_group.add(r)
             self.state_rows.append(r)
         for g, t in st.problems():
-            r = Adw.ActionRow(title="Error" if g == "error" else "Aviso", subtitle=t)
+            r = Adw.ActionRow(title=_("Error") if g == "error" else _("Aviso"), subtitle=t)
             r.add_prefix(Gtk.Image.new_from_icon_name("dialog-error-symbolic" if g == "error" else "dialog-warning-symbolic"))
             self.state_group.add(r)
             self.state_rows.append(r)
@@ -570,13 +596,13 @@ class Diagnostico(Page):
             if fx.id not in applied or fx.manual:
                 continue
             r = Adw.ActionRow(title=fx.title, subtitle=fx.why)
-            b = Gtk.Button(label="Deshacer", valign=Gtk.Align.CENTER)
+            b = Gtk.Button(label=_("Deshacer"), valign=Gtk.Align.CENTER)
             b.connect("clicked", lambda _b, f=fx: self.app.undo_fix(f))
             r.add_suffix(b)
             self.fix_group.add(r)
             self.fix_rows.append(r)
         if not self.fix_rows:
-            r = Adw.ActionRow(title="Ninguno", subtitle="El programa no ha cambiado nada del sistema.")
+            r = Adw.ActionRow(title=_("Ninguno"), subtitle=_("El programa no ha cambiado nada del sistema."))
             self.fix_group.add(r)
             self.fix_rows.append(r)
 
@@ -584,22 +610,22 @@ class Diagnostico(Page):
 class Controles(Page):
     """Controles ALSA de cualquier tarjeta (las demás tarjetas no tienen efectos ni asistente)."""
     icon = "preferences-other-symbolic"
-    title = "Controles de la tarjeta"
-    subtitle = ("Volúmenes e interruptores de cualquier tarjeta de sonido, con los nombres que les da su "
-                "driver. Las opciones propias de la AE-5 están en las demás páginas.")
+    title = _("Controles de la tarjeta")
+    subtitle = (_("Volúmenes e interruptores de cualquier tarjeta de sonido, con los nombres que les da su "
+                "driver. Las opciones propias de la AE-5 están en las demás páginas."))
 
     def build(self):
-        g = self.add(group("Tarjeta"))
+        g = self.add(group(_("Tarjeta")))
         self.cards = []
         self.card_model = Gtk.StringList()
-        self.card_row = Adw.ComboRow(title="Tarjeta", model=self.card_model)
+        self.card_row = Adw.ComboRow(title=_("Tarjeta"), model=self.card_model)
         self.card_row.connect("notify::selected", self._card_changed)
         g.add(self.card_row)
         self.ctl_group = None
         self.current = None
         self._upd = False
 
-    def _card_changed(self, *_):
+    def _card_changed(self, *_a):
         if self._upd:
             return
         k = self.card_row.get_selected()
@@ -613,12 +639,12 @@ class Controles(Page):
         self.bound = []
         card = self.card if (self.card.ok and self.card.index == index) else C.Card(index)
         self.current = index
-        g = group("Controles", "" if card.ok else card.error)
+        g = group(_("Controles"), "" if card.ok else card.error)
         self.ctl_group = g
         self.widget.add(g)
         ctls = card.mixer_controls()
         if card.ok and not ctls:
-            g.add(Adw.ActionRow(title="Esta tarjeta no tiene controles que se puedan cambiar."))
+            g.add(Adw.ActionRow(title=_("Esta tarjeta no tiene controles que se puedan cambiar.")))
         for ci in ctls:
             if ci.type == alsa.TYPE_BOOLEAN:
                 self.bind(SwitchRow(card, ci.name, ci.name), g)

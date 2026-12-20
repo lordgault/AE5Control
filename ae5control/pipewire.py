@@ -10,6 +10,7 @@ import json
 import re
 
 from . import system
+from .i18n import _
 
 
 class PwState:
@@ -54,12 +55,12 @@ def state(card_index):
         return st
     code, out, err = system.run(["pw-dump"], timeout=10)
     if code != 0:
-        st.error = err.strip() or "pw-dump no está disponible"
+        st.error = err.strip() or _("pw-dump no está disponible")
         return st
     try:
         objs = json.loads(out)
     except ValueError:
-        st.error = "pw-dump devolvió datos no válidos"
+        st.error = _("pw-dump devolvió datos no válidos")
         return st
     default_sink_name = ""
     for o in objs:
@@ -98,7 +99,7 @@ def state(card_index):
     st.default_sink = bool(st.sink_name) and st.sink_name == default_sink_name
     st.ok = st.device_id is not None
     if not st.ok:
-        st.error = "PipeWire no muestra la tarjeta"
+        st.error = _("PipeWire no muestra la tarjeta")
     return st
 
 

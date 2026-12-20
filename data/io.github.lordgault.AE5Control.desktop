@@ -1,11 +1,14 @@
 [Desktop Entry]
 Type=Application
 Name=AE-5 Control
-GenericName=Control de la tarjeta de sonido
-Comment=Centro de control de la Sound BlasterX AE-5 Plus
+GenericName=Sound card control
+GenericName[es]=Control de la tarjeta de sonido
+Comment=Control center for the Sound BlasterX AE-5 Plus
+Comment[es]=Centro de control de la Sound BlasterX AE-5 Plus
 Exec=ae5-control
 Icon=io.github.lordgault.AE5Control
 Terminal=false
 Categories=AudioVideo;Audio;Settings;HardwareSettings;
-Keywords=sonido;audio;tarjeta;Creative;Sound Blaster;AE-5;ecualizador;
+Keywords=sound;audio;card;Creative;Sound Blaster;AE-5;equalizer;
+Keywords[es]=sonido;audio;tarjeta;Creative;Sound Blaster;AE-5;ecualizador;
 StartupNotify=true

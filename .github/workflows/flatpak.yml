@@ -1,0 +1,58 @@
+# Construye el Flatpak de AE-5 Control.
+# - En cada envío a main y en cada pull request: lo construye y lo deja como
+#   artefacto de la ejecución (pestaña Actions).
+# - Al publicar una versión (etiqueta v*): además lo sube a esa versión.
+name: Flatpak
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pruebas:
+    name: Pruebas (tarjeta simulada)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Dependencias
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gettext
+      - name: Pruebas
+        run: /usr/bin/python3 -m unittest discover -v tests
+
+  flatpak:
+    name: Flatpak
+    needs: pruebas
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: ae5-control.flatpak
+          artifact-name: flatpak
+          manifest-path: packaging/flatpak/io.github.lordgault.AE5Control.yml
+          cache-key: flatpak-builder-${{ github.sha }}
+
+  publicar:
+    name: Subir a la versión
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: flatpak
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: flatpak
+      - name: Subir el .flatpak
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          mv ae5-control.flatpak "AE-5_Control-${VER}-x86_64.flatpak"
+          gh release upload "$GITHUB_REF_NAME" "AE-5_Control-${VER}-x86_64.flatpak" --clobber --repo "$GITHUB_REPOSITORY"

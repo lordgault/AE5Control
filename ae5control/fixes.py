@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import config, system
 from .card import FRONT_SW, MIC_BOOST
+from .i18n import _
 
 MODPROBE_CMD = f"echo '{system.MODPROBE_LINE.strip()}' | sudo tee {system.MODPROBE_FILE}"
 MODPROBE_UNDO_CMD = f"sudo rm {system.MODPROBE_FILE}"
@@ -35,10 +36,10 @@ class Fix:
         return True
 
     def apply(self):
-        return True, "Hecho."
+        return True, _("Hecho.")
 
     def undo(self):
-        return True, "Deshecho."
+        return True, _("Deshecho.")
 
     def command(self):
         """Orden para copiar en la terminal, si el programa no puede hacerlo él."""
@@ -47,9 +48,9 @@ class Fix:
 
 class ForceModel(Fix):
     id = "force-model"
-    title = "Forzar el modelo AE-5"
-    why = ("Crea /etc/modprobe.d/ae5-plus.conf. Sin él, en algunos arranques la tarjeta se "
-           "identifica como Sound Blaster Z y faltan la ganancia de auriculares y el filtro.")
+    title = _("Forzar el modelo AE-5")
+    why = _("Crea /etc/modprobe.d/ae5-plus.conf. Sin él, en algunos arranques la tarjeta se "
+            "identifica como Sound Blaster Z y faltan la ganancia de auriculares y el filtro.")
     needs_root = True
     needs_reboot = True
 
@@ -61,42 +62,43 @@ class ForceModel(Fix):
     # Si falla, se da la orden para copiarla en la terminal.
 
     def apply(self):
-        code, _, err = system.run(["pkexec", "/usr/bin/tee", system.MODPROBE_FILE],
+        code, _o, err = system.run(["pkexec", "/usr/bin/tee", system.MODPROBE_FILE],
                                   input_text=system.MODPROBE_LINE, timeout=120)
         if code == 0:
-            return True, "Creado. Reinicia el ordenador para que surta efecto."
-        why = "Cancelado o sin permiso" if code in (126, 127) else (err.strip() or f"Error {code}")
-        return False, f"{why}. También puedes copiar en la terminal: {MODPROBE_CMD}"
+            return True, _("Creado. Reinicia el ordenador para que surta efecto.")
+        why = _("Cancelado o sin permiso") if code in (126, 127) else (err.strip() or _("Error {code}").format(code=code))
+        return False, _("{why}. También puedes copiar en la terminal: {cmd}").format(why=why, cmd=MODPROBE_CMD)
 
     def undo(self):
-        code, _, err = system.run(["pkexec", "/usr/bin/rm", "-f", system.MODPROBE_FILE], timeout=120)
+        code, _o, err = system.run(["pkexec", "/usr/bin/rm", "-f", system.MODPROBE_FILE], timeout=120)
         if code == 0:
-            return True, "Borrado. Reinicia para que surta efecto."
-        return False, f"No se pudo borrar. Copia en la terminal: {MODPROBE_UNDO_CMD}"
+            return True, _("Borrado. Reinicia para que surta efecto.")
+        return False, _("No se pudo borrar. Copia en la terminal: {cmd}").format(cmd=MODPROBE_UNDO_CMD)
 
 
 class FrontOn(Fix):
     id = "front-on"
-    title = "Activar el canal «Front»"
-    why = "Si está silenciado, la tarjeta no suena por la toma trasera."
+    title = _("Activar la salida principal («Front»)")
+    why = _("El driver la llama «Front», pero es la toma trasera de la tarjeta, no el panel frontal "
+            "de la caja. Si está silenciada, la toma trasera no suena.")
 
     def needed(self):
         return self.card.has(FRONT_SW) and not self.status.front_on
 
     def apply(self):
         ok = self.card.set(FRONT_SW, True)
-        return ok, "Activado." if ok else "No se pudo cambiar el control."
+        return ok, _("Activada.") if ok else _("No se pudo cambiar el control.")
 
     def undo(self):
         ok = self.card.set(FRONT_SW, False)
-        return ok, "Silenciado otra vez." if ok else "No se pudo cambiar el control."
+        return ok, _("Silenciada otra vez.") if ok else _("No se pudo cambiar el control.")
 
 
 class LineoutRoute(Fix):
     id = "lineout-route"
-    title = "Usar la salida «Línea de salida / Altavoz»"
-    why = ("Las salidas «Auriculares / …» de PipeWire silencian «Front» y la tarjeta queda muda. "
-           "Elígela tú en Configuración → Sonido → Salida: el programa no cambia rutas de PipeWire.")
+    title = _("Usar la salida «Línea de salida / Altavoz»")
+    why = _("Las salidas «Auriculares / …» de PipeWire silencian la salida principal («Front») y la tarjeta queda muda. "
+            "Elígela tú en Configuración → Sonido → Salida: el programa no cambia rutas de PipeWire.")
     manual = True
 
     def needed(self):
@@ -107,10 +109,10 @@ class LineoutRoute(Fix):
         for cmd in (["gnome-control-center", "sound"],):
             try:
                 subprocess.Popen(system.host_cmd(cmd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                return True, "Abierta la configuración de sonido."
+                return True, _("Abierta la configuración de sonido.")
             except OSError:
                 pass
-        return False, "Abre Configuración → Sonido a mano."
+        return False, _("Abre Configuración → Sonido a mano.")
 
 
 def keeper_exec():
@@ -137,11 +139,11 @@ def start_keeper_now():
 
 class Keeper(Fix):
     id = "keeper"
-    title = "Iniciar con el sistema (guardián e icono en la bandeja)"
+    title = _("Iniciar con el sistema (guardián e icono en la bandeja)")
     can_turn_off = True  # el asistente ofrece «Desactivar» cuando ya está puesto
-    why = ("Al iniciar sesión carga tus opciones de sonido y pone el icono en la bandeja. Además mantiene "
-           "«Output Select» y la detección de auriculares, que PipeWire restablece en cada cambio de salida. "
-           "Sustituye al archivo ae5-auriculares.desktop, que se guarda con otro nombre.")
+    why = _("Al iniciar sesión carga tus opciones de sonido y pone el icono en la bandeja. Además mantiene "
+            "«Output Select» y la detección de auriculares, que PipeWire restablece en cada cambio de salida. "
+            "Sustituye al archivo ae5-auriculares.desktop, que se guarda con otro nombre.")
 
     def needed(self):
         return not system.KEEPER_AUTOSTART.exists()
@@ -153,11 +155,11 @@ class Keeper(Fix):
             "Comment=Mantiene los ajustes de salida de la Sound BlasterX AE-5\n"
             f"Exec={keeper_exec()}\nIcon={system.APP_ID}\nNoDisplay=true\n"
             "X-GNOME-Autostart-enabled=true\n")
-        msg = "Activado al iniciar sesión."
+        msg = _("Activado al iniciar sesión.")
         from . import keeper
         if system.OLD_AUTOSTART.exists():
             system.OLD_AUTOSTART.rename(system.OLD_AUTOSTART.with_suffix(".desktop.desactivado"))
-            msg += " El archivo anterior se ha guardado como ae5-auriculares.desktop.desactivado."
+            msg += " " + _("El archivo anterior se ha guardado como ae5-auriculares.desktop.desactivado.")
         if not keeper.running_pid():
             start_keeper_now()
         return True, msg
@@ -170,13 +172,13 @@ class Keeper(Fix):
         old = system.OLD_AUTOSTART.with_suffix(".desktop.desactivado")
         if old.exists() and not system.OLD_AUTOSTART.exists():
             old.rename(system.OLD_AUTOSTART)
-        return True, "Desactivado: ya no arranca con el sistema. Se ha restaurado el archivo anterior si existía."
+        return True, _("Desactivado: ya no arranca con el sistema. Se ha restaurado el archivo anterior si existía.")
 
 
 class MicBoost30(Fix):
     id = "mic-boost-30"
-    title = "Ganancia del micrófono a 30 dB"
-    why = "Para micrófonos de auriculares con poca señal. El guardián la vuelve a poner al iniciar sesión."
+    title = _("Ganancia del micrófono a 30 dB")
+    why = _("Para micrófonos de auriculares con poca señal. El guardián la vuelve a poner al iniciar sesión.")
     optional = True
 
     def needed(self):
@@ -188,20 +190,20 @@ class MicBoost30(Fix):
             cfg = config.load()
             cfg["keeper_mic_boost"] = "30 dB"
             config.save(cfg)
-        return ok, "Puesta a 30 dB." if ok else "No se pudo cambiar el control."
+        return ok, _("Puesta a 30 dB.") if ok else _("No se pudo cambiar el control.")
 
     def undo(self):
         cfg = config.load()
         cfg["keeper_mic_boost"] = None
         config.save(cfg)
         ok = self.card.set(MIC_BOOST, "0 dB")
-        return ok, "Vuelta a 0 dB." if ok else "No se pudo cambiar el control."
+        return ok, _("Vuelta a 0 dB.") if ok else _("No se pudo cambiar el control.")
 
 
 class Surround90(Fix):
     id = "surround-90"
-    title = "Center, LFE y Surround a 90 y activados"
-    why = "Para altavoces 5.1. Con auriculares no cambia nada."
+    title = _("Center, LFE y Surround a 90 y activados")
+    why = _("Para altavoces 5.1. Con auriculares no cambia nada.")
     optional = True
     CH = ("Center", "LFE", "Surround")
 
@@ -214,14 +216,14 @@ class Surround90(Fix):
         for c in self.CH:
             ok &= self.card.set(f"{c} Playback Volume", 90)
             ok &= self.card.set(f"{c} Playback Switch", True)
-        return ok, "Hecho." if ok else "Algún control no se pudo cambiar."
+        return ok, _("Hecho.") if ok else _("Algún control no se pudo cambiar.")
 
     def undo(self):
         ok = True
         for c in self.CH:
             ok &= self.card.set(f"{c} Playback Volume", 0)
             ok &= self.card.set(f"{c} Playback Switch", False)
-        return ok, "Vueltos a 0 y silenciados."
+        return ok, _("Vueltos a 0 y silenciados.")
 
 
 ALL = (ForceModel, FrontOn, LineoutRoute, Keeper, MicBoost30, Surround90)
