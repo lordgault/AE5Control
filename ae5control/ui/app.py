@@ -115,8 +115,10 @@ class App(Adw.Application):
         self._restore_size()
         self.toasts = Adw.ToastOverlay()
 
-        tv = Adw.ToolbarView()
-        hb = Adw.HeaderBar()
+        # Dos columnas, como en las aplicaciones de GNOME: la barra lateral va de arriba
+        # abajo (con su propia barra de título) y a su derecha el contenido, con el
+        # selector de tarjeta, el título y la barra de estado.
+        hb = Adw.HeaderBar(show_start_title_buttons=False)
         hb.set_title_widget(Adw.WindowTitle(title="AE-5 Control",
                                             subtitle=_("Centro de control de la Sound BlasterX AE-5 Plus")))
         self.pill_out = Gtk.Label()
@@ -132,11 +134,8 @@ class App(Adw.Application):
         self.pill_prof = Gtk.Label(css_classes=["pill", "pill-accent"])
         hb.pack_end(self.pill_state)
         hb.pack_end(self.pill_prof)
-        tv.add_top_bar(hb)
 
-        body = Gtk.Box()
-        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["sidebar-box"])
-        side.set_size_request(210, -1)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.stack = Gtk.Stack(hexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.pages = {}
         self.nav_rows = {}
@@ -159,12 +158,24 @@ class App(Adw.Application):
             row.set_child(b)
             lb.append(row)
             self.nav_rows[key] = (lb, row)
-        body.append(side)
-        body.append(self.stack)
-        tv.set_content(body)
+
+        side_tv = Adw.ToolbarView(css_classes=["sidebar-box"])
+        side_tv.set_size_request(210, -1)
+        side_tv.add_top_bar(Adw.HeaderBar(show_end_title_buttons=False, show_title=False,
+                                          css_classes=["sidebar-header"]))
+        side_tv.set_content(Gtk.ScrolledWindow(child=side, vexpand=True,
+                                               hscrollbar_policy=Gtk.PolicyType.NEVER))
+
+        tv = Adw.ToolbarView(hexpand=True)
+        tv.add_top_bar(hb)
+        tv.set_content(self.stack)
         self.statusbar = Gtk.Label(xalign=0, css_classes=["statusbar"])
         tv.add_bottom_bar(self.statusbar)
-        self.toasts.set_child(tv)
+
+        body = Gtk.Box()
+        body.append(side_tv)
+        body.append(tv)
+        self.toasts.set_child(body)
         self.win.set_content(self.toasts)
         self.show_page("inicio")
 

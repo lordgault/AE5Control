@@ -666,6 +666,10 @@ class Diagnostico(Page):
         self.state_rows = []
         self.fix_group = self.add(group(_("Cambios del programa"), _("Arreglos del asistente que están aplicados.")))
         self.fix_rows = []
+        self.users_group = self.add(group(
+            _("Otros programas"),
+            _("Programas que usan la AE-5 por ALSA directamente, saltándose PipeWire.")))
+        self.users_rows = []
         g = self.add(group(_("Herramientas")))
         row = Adw.ActionRow(title=_("Copiar informe"), subtitle=_("Para pegarlo cuando pidas ayuda"))
         b = Gtk.Button(label=_("Copiar"), valign=Gtk.Align.CENTER)
@@ -724,6 +728,41 @@ class Diagnostico(Page):
             r = Adw.ActionRow(title=_("Ninguno"), subtitle=_("El programa no ha cambiado nada del sistema."))
             self.fix_group.add(r)
             self.fix_rows.append(r)
+        self._refresh_users()
+
+    def _refresh_users(self):
+        from .. import alsa_users
+        for r in self.users_rows:
+            self.users_group.remove(r)
+        self.users_rows = []
+
+        def add(title, sub, warn=True):
+            r = Adw.ActionRow(title=title, subtitle=sub, subtitle_selectable=True)
+            if warn:
+                r.add_prefix(Gtk.Image.new_from_icon_name("dialog-warning-symbolic"))
+            self.users_group.add(r)
+            self.users_rows.append(r)
+
+        if not self.card.ok:
+            add(_("Sin datos"), _("No se encuentra la AE-5."), warn=False)
+            return
+        info = self.card.info or {}
+        for coll, name in alsa_users.obs_alsa_sources(info.get("id"), self.card.index):
+            add(_("OBS Studio: fuente «{name}» por ALSA").format(name=name),
+                _("En la colección de escenas «{coll}». Si PipeWire usa la AE-5 a la vez, la fuente no puede abrirla "
+                  "y OBS puede quedarse colgado al cerrar. Bórrala y añade en su lugar «Captura de entrada de audio "
+                  "(PulseAudio)» con la AE-5; luego cierra OBS y vuelve a abrirlo.").format(coll=coll))
+        for pid, comm, kind in alsa_users.direct_users(self.card.index):
+            what = _("la grabación") if kind == "c" else _("la reproducción")
+            add(_("«{prog}» usa la AE-5 directamente").format(prog=comm),
+                _("Proceso {pid}: tiene abierta {what} de la tarjeta por ALSA, sin pasar por PipeWire. Mientras tanto, "
+                  "otros programas pueden no poder usarla. Si el programa lo permite, elige en él PulseAudio o PipeWire.").format(
+                    pid=pid, what=what))
+        if not self.users_rows:
+            sub = _("Ningún programa usa la AE-5 saltándose PipeWire.")
+            if system.packaging() == "flatpak":
+                sub = _("Desde el Flatpak solo se pueden revisar las escenas de OBS Studio, no los demás programas.")
+            add(_("Ninguno"), sub, warn=False)
 
 
 class Controles(Page):

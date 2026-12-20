@@ -1537,3 +1537,51 @@ msgstr "not found"
 #: ae5control/ui/pages.py
 msgid "sin ruta"
 msgstr "no route"
+
+#: ae5control/ui/pages.py
+msgid "Otros programas"
+msgstr "Other programs"
+
+#: ae5control/ui/pages.py
+msgid "Programas que usan la AE-5 por ALSA directamente, saltándose PipeWire."
+msgstr "Programs that use the AE-5 directly through ALSA, bypassing PipeWire."
+
+#: ae5control/ui/pages.py
+msgid "Sin datos"
+msgstr "No data"
+
+#: ae5control/ui/pages.py
+msgid "No se encuentra la AE-5."
+msgstr "The AE-5 was not found."
+
+#: ae5control/ui/pages.py
+msgid "OBS Studio: fuente «{name}» por ALSA"
+msgstr "OBS Studio: “{name}” source through ALSA"
+
+#: ae5control/ui/pages.py
+msgid "En la colección de escenas «{coll}». Si PipeWire usa la AE-5 a la vez, la fuente no puede abrirla y OBS puede quedarse colgado al cerrar. Bórrala y añade en su lugar «Captura de entrada de audio (PulseAudio)» con la AE-5; luego cierra OBS y vuelve a abrirlo."
+msgstr "In the “{coll}” scene collection. If PipeWire is using the AE-5 at the same time, the source cannot open it and OBS may hang when closing. Remove it and add an “Audio Input Capture (PulseAudio)” source with the AE-5 instead; then close OBS and open it again."
+
+#: ae5control/ui/pages.py
+msgid "la grabación"
+msgstr "the capture"
+
+#: ae5control/ui/pages.py
+msgid "la reproducción"
+msgstr "the playback"
+
+#: ae5control/ui/pages.py
+msgid "«{prog}» usa la AE-5 directamente"
+msgstr "“{prog}” is using the AE-5 directly"
+
+#: ae5control/ui/pages.py
+msgid "Proceso {pid}: tiene abierta {what} de la tarjeta por ALSA, sin pasar por PipeWire. Mientras tanto, otros programas pueden no poder usarla. Si el programa lo permite, elige en él PulseAudio o PipeWire."
+msgstr "Process {pid} has {what} of the card open through ALSA, bypassing PipeWire. Meanwhile, other programs may not be able to use it. If the program allows it, choose PulseAudio or PipeWire in it."
+
+#: ae5control/ui/pages.py
+msgid "Ningún programa usa la AE-5 saltándose PipeWire."
+msgstr "No program is using the AE-5 bypassing PipeWire."
+
+#: ae5control/ui/pages.py
+msgid "Desde el Flatpak solo se pueden revisar las escenas de OBS Studio, no los demás programas."
+msgstr "From the Flatpak only OBS Studio scenes can be checked, not other programs."

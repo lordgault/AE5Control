@@ -53,6 +53,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.8.1-beta" date="2026-12-20" type="development">
+      <description>
+        <p>The sidebar now runs from top to bottom and the card selector sits next to it. Diagnostics warns about programs that use the AE-5 directly through ALSA, bypassing PipeWire (for example an ALSA source in OBS Studio, which can make OBS hang when closing).</p>
+        <p xml:lang="es">La barra lateral va ahora de arriba abajo y el selector de tarjeta queda a su lado. Diagnóstico avisa de los programas que usan la AE-5 por ALSA directamente, saltándose PipeWire (por ejemplo una fuente ALSA en OBS Studio, que puede hacer que OBS se cuelgue al cerrar).</p>
+      </description>
+    </release>
     <release version="0.8.0-beta" date="2026-12-20" type="development">
       <description>
         <p>Optical output (S/PDIF) on the Outputs page: digital stereo, Dolby Digital 5.1 encoded by the CPU, and AC3/DTS passthrough for media players. Not tested with a receiver yet.</p>
