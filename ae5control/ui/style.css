@@ -10,7 +10,7 @@
 
 
 .sidebar-box { background-color: @sidebar_bg_color; border-right: 1px solid alpha(white, 0.07); }
-.sidebar-header { background-color: @sidebar_bg_color; box-shadow: none; }
+.sidebar-top { padding-top: 4px; }
 .sidebar-group { font-size: 0.75em; letter-spacing: 0.1em; opacity: 0.6; margin: 12px 14px 4px; }
 .navigation-sidebar row:selected { background-color: alpha(@accent_bg_color, 0.22); box-shadow: inset 3px 0 0 @accent_bg_color; }
 

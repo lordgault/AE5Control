@@ -116,7 +116,7 @@ class App(Adw.Application):
         self.toasts = Adw.ToastOverlay()
 
         # Dos columnas, como en las aplicaciones de GNOME: la barra lateral va de arriba
-        # abajo (con su propia barra de título) y a su derecha el contenido, con el
+        # abajo y a su derecha el contenido, con el
         # selector de tarjeta, el título y la barra de estado.
         hb = Adw.HeaderBar(show_start_title_buttons=False)
         hb.set_title_widget(Adw.WindowTitle(title="AE-5 Control",
@@ -159,12 +159,12 @@ class App(Adw.Application):
             lb.append(row)
             self.nav_rows[key] = (lb, row)
 
-        side_tv = Adw.ToolbarView(css_classes=["sidebar-box"])
+        # Sin barra de título propia: «AUDIO» queda a la altura del selector de tarjeta.
+        # WindowHandle deja arrastrar la ventana desde la barra lateral, como desde una barra de título.
+        side.add_css_class("sidebar-top")
+        side_tv = Gtk.WindowHandle(css_classes=["sidebar-box"], child=Gtk.ScrolledWindow(
+            child=side, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER))
         side_tv.set_size_request(210, -1)
-        side_tv.add_top_bar(Adw.HeaderBar(show_end_title_buttons=False, show_title=False,
-                                          css_classes=["sidebar-header"]))
-        side_tv.set_content(Gtk.ScrolledWindow(child=side, vexpand=True,
-                                               hscrollbar_policy=Gtk.PolicyType.NEVER))
 
         tv = Adw.ToolbarView(hexpand=True)
         tv.add_top_bar(hb)
