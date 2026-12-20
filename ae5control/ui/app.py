@@ -267,6 +267,17 @@ class App(Adw.Application):
         else:
             self.toast(_("Perfil «{name}» aplicado.").format(name=name))
 
+    def apply_soft_profile(self, entry):
+        ok, err = profiles.soft_apply(entry, self.card.index if self.card.ok else None)
+        self.refresh_all()
+        if ok:
+            self.toast(_("Perfil «{name}» aplicado en {card}.").format(name=entry["name"], card=entry["label"]))
+        elif err == "card":
+            self.toast(_("{card} no está conectada. Los efectos del perfil quedan puestos para cuando la elijas.").format(
+                card=entry["label"]))
+        else:
+            self.toast(_("No se pudieron poner los efectos: {e}").format(e=err))
+
     def undo_fix(self, fx):
         from .. import fixes
         ok, msg = fx.undo()

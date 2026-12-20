@@ -56,14 +56,8 @@ def capture(card):
     return {n: card.get(n) for n in PROFILE_CONTROLS if card.has(n)}
 
 
-SOFTFX_KEYS = ("bass", "voice", "clarity", "width", "leveler", "leveler_level", "eq_on", "eq")
-
-
 def save(card, name):
-    from . import softfx
-    s = softfx.settings()
-    data = {"name": name, "version": 1, "controls": capture(card),
-            "softfx": {k: s[k] for k in SOFTFX_KEYS}}
+    data = {"name": name, "version": 1, "controls": capture(card)}
     _file(name).write_text(json.dumps(data, indent=2, ensure_ascii=False))
 
 
@@ -74,13 +68,6 @@ def load(name):
 def apply(card, name):
     data = load(name)
     failed = [n for n, v in data.get("controls", {}).items() if v is not None and not card.set(n, v)]
-    if isinstance(data.get("softfx"), dict):   # perfiles de la v0.1 no lo tienen
-        from . import softfx
-        s = softfx.settings()
-        s.update({k: v for k, v in data["softfx"].items() if k in SOFTFX_KEYS})
-        softfx.save_settings(s)
-        if softfx.running_pid():
-            softfx.apply_live(s)
     return failed
 
 
@@ -117,3 +104,69 @@ def ensure_default(card):
             ctrls[n] = "Flat"
     (folder() / "Plano.json").write_text(json.dumps(
         {"name": "Plano", "version": 1, "controls": ctrls}, indent=2, ensure_ascii=False))
+
+
+# ----- perfiles de los efectos por software (otras tarjetas) -----
+# Van aparte, en perfiles/software/<tarjeta>/<nombre>.json: cada uno es de una
+# tarjeta concreta (la de PipeWire a la que se aplica).
+
+SOFTFX_KEYS = ("bass", "voice", "clarity", "width", "leveler", "leveler_level", "eq_on", "eq")
+
+
+def _safe(text):
+    return re.sub(r"[^\w\- .]", "_", text).strip() or "x"
+
+
+def soft_folder(card_name=None):
+    d = folder() / "software"
+    if card_name:
+        d = d / _safe(card_name)
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def soft_list(card_name=None):
+    """Perfiles de efectos por software: lista de dicts {name, card, label, path},
+    de una tarjeta o de todas, ordenados por tarjeta y nombre."""
+    out = []
+    for p in sorted(soft_folder().glob("*/*.json")):
+        try:
+            d = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        if card_name and d.get("card") != card_name:
+            continue
+        out.append({"name": d.get("name", p.stem), "card": d.get("card", ""),
+                    "label": d.get("card_label") or d.get("card", ""), "path": p})
+    return out
+
+
+def soft_save(name, card_name, card_label, settings):
+    data = {"name": name, "version": 1, "kind": "softfx", "card": card_name, "card_label": card_label,
+            "softfx": {k: settings[k] for k in SOFTFX_KEYS}}
+    p = soft_folder(card_name) / f"{_safe(name)}.json"
+    p.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    return p
+
+
+def soft_apply(entry, ae5_index):
+    """Pone los efectos del perfil, los activa y manda el sonido a su tarjeta
+    (si está conectada). Devuelve (ok, error)."""
+    from . import pipewire, softfx
+    d = json.loads(entry["path"].read_text())
+    s = softfx.settings()
+    s.update({k: v for k, v in (d.get("softfx") or {}).items() if k in SOFTFX_KEYS})
+    s["enabled"] = True
+    softfx.save_settings(s)
+    nodes, _d = pipewire.nodes("Audio/Sink")
+    node = next((n for n in nodes if n.name == entry["card"]), None)
+    if node is None:
+        return False, "card"
+    return softfx.route_to(node, ae5_index)
+
+
+def soft_delete(entry):
+    try:
+        entry["path"].unlink()
+    except OSError:
+        pass

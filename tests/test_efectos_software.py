@@ -58,16 +58,37 @@ class EfectosSoftware(unittest.TestCase):
     def test_al_maximo(self):
         s = softfx.settings()
         s.update(bass=12.0, voice=9.0, clarity=9.0, width=1.0, leveler=True, leveler_level=100,
-                 eq=[12.0] * 10, target="x")
+                 eq=[12.0] * 10, target="x", enabled=True)
         self.check(s)
         c = softfx.controls(s)
         self.assertAlmostEqual(c["preL:Mult"], 10 ** (-12 / 20), places=5)
 
     def test_eq_apagado(self):
         s = softfx.settings()
-        s.update(eq=[6.0] * 10, eq_on=False)
+        s.update(eq=[6.0] * 10, eq_on=False, enabled=True)
         c = softfx.controls(s)
         self.assertEqual(c["eqL0:Gain"], 0.0)
+
+    def test_desactivados_neutro(self):
+        # Desactivados con el filtro en marcha: todo a cero, sin quitar la salida virtual.
+        s = softfx.settings()
+        s.update(bass=9.0, width=1.0, leveler=True, eq=[6.0] * 10, enabled=False)
+        c = softfx.controls(s)
+        self.assertEqual((c["bassL:Gain"], c["eqR5:Gain"], c["wideL:Gain 2"], c["preL:Mult"]), (0.0, 0.0, 0.0, 1.0))
+        self.assertEqual((c["lvclamp:Min"], c["lvclamp:Max"]), (1.0, 1.0))
+
+    def test_perfiles_por_tarjeta(self):
+        from ae5control import profiles
+        s = softfx.settings()
+        s.update(bass=7.0)
+        profiles.soft_save("Juegos", "alsa_output.usb-Razer", "Razer Barracuda X 2.4", s)
+        profiles.soft_save("Juegos", "alsa_output.hdmi", "HDMI", s)
+        self.assertEqual(len(profiles.soft_list()), 2)
+        razer = profiles.soft_list("alsa_output.usb-Razer")
+        self.assertEqual([(e["name"], e["label"]) for e in razer], [("Juegos", "Razer Barracuda X 2.4")])
+        self.assertNotIn("Juegos", profiles.list_profiles())   # no se mezclan con los de la AE-5
+        profiles.soft_delete(razer[0])
+        self.assertEqual(len(profiles.soft_list()), 1)
 
 
 if __name__ == "__main__":

@@ -124,7 +124,8 @@ class Inicio(Page):
         self.out_scale.connect("value-changed", self._vol_changed, "sink")
         self.in_scale.connect("value-changed", self._vol_changed, "source")
 
-        self.prof_group = self.add(group(_("Perfiles rápidos"), _("Cada perfil guarda efectos, ecualizador, micrófono y ajustes de auriculares.")))
+        self.prof_group = self.add(group(_("Perfiles rápidos para AE-5"), _("Cada perfil guarda efectos, ecualizador, micrófono y ajustes de auriculares.")))
+        self.soft_groups = []
         self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, column_spacing=8, row_spacing=8)
         self.prof_group.add(self.flow)
 
@@ -200,6 +201,25 @@ class Inicio(Page):
             b = Gtk.Button(label=name, css_classes=["pill-button"] + (["active-profile"] if name == active else []))
             b.connect("clicked", lambda _b, n=name: self.app.apply_profile(n))
             self.flow.append(b)
+        # Un grupo por cada tarjeta con perfiles de efectos por software
+        for g in self.soft_groups:
+            self.widget.remove(g)
+        self.soft_groups = []
+        by_card = {}
+        for e in profiles.soft_list():
+            by_card.setdefault(e["card"], []).append(e)
+        for card_name, entries in by_card.items():
+            g = group(_("Perfiles rápidos para {card}").format(card=entries[0]["label"]),
+                      _("Efectos por software. Al pulsar uno, el sonido pasa a esta tarjeta con esos efectos."))
+            flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6,
+                               column_spacing=8, row_spacing=8)
+            for e in entries:
+                b = Gtk.Button(label=e["name"], css_classes=["pill-button"])
+                b.connect("clicked", lambda _b, e=e: self.app.apply_soft_profile(e))
+                flow.append(b)
+            g.add(flow)
+            self.widget.add(g)
+            self.soft_groups.append(g)
 
 
 class Salidas(Page):
@@ -365,8 +385,11 @@ class Perfiles(Page):
         save.connect("clicked", self._save)
         self.entry.add_suffix(save)
         g.add(self.entry)
-        self.list_group = self.add(group(_("Perfiles guardados")))
+        self.list_group = self.add(group(_("Perfiles guardados de la AE-5")))
         self.rows = []
+        self.soft_group = self.add(group(_("Perfiles de efectos por software"),
+                                         _("Se crean en la página «Efectos por software»; cada uno es de una tarjeta.")))
+        self.soft_rows = []
         self._build_startup()
         self._build_language()
         g = self.add(group(_("Copias")))
@@ -525,8 +548,28 @@ class Perfiles(Page):
         self.app.toast(_("Perfil «{name}» borrado.").format(name=name))
         self.app.refresh_all()
 
+    def _refresh_soft(self):
+        for r in self.soft_rows:
+            self.soft_group.remove(r)
+        self.soft_rows = []
+        for e in profiles.soft_list():
+            row = Adw.ActionRow(title=e["name"], subtitle=e["label"])
+            b = Gtk.Button(label=_("Activar"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
+            b.connect("clicked", lambda _b, e=e: self.app.apply_soft_profile(e))
+            row.add_suffix(b)
+            b = Gtk.Button(label=_("Borrar"), valign=Gtk.Align.CENTER, css_classes=["destructive-action"])
+            b.connect("clicked", lambda _b, e=e: (profiles.soft_delete(e), self.app.refresh_all()))
+            row.add_suffix(b)
+            self.soft_group.add(row)
+            self.soft_rows.append(row)
+        if not self.soft_rows:
+            r = Adw.ActionRow(title=_("Ninguno todavía"))
+            self.soft_group.add(r)
+            self.soft_rows.append(r)
+
     def refresh(self):
         self._refresh_startup()
+        self._refresh_soft()
         for r in self.rows:
             self.list_group.remove(r)
         self.rows = []
@@ -744,6 +787,63 @@ class EfectosSoftware(Page):
         g2 = self.add(Adw.PreferencesGroup())
         g2.add(bands)
 
+        self.pg = self.add(group(_("Perfiles de esta tarjeta")))
+        self.p_entry = Adw.EntryRow(title=_("Nombre (p. ej. Juegos, Música, Cine)"))
+        self.p_save = Gtk.Button(label=_("Guardar lo actual"), valign=Gtk.Align.CENTER,
+                                 css_classes=["suggested-action"])
+        self.p_save.connect("clicked", self._save_profile)
+        self.p_entry.add_suffix(self.p_save)
+        self.pg.add(self.p_entry)
+        self.p_rows = []
+
+    def _profile_card(self):
+        """(node.name, nombre visible) de la tarjeta a la que van los perfiles, o None."""
+        cur = self.fx.current_output()
+        if cur is not None and not (self.card.ok and cur.card == self.card.index):
+            return cur.name, cur.description
+        return None
+
+    def _save_profile(self, *_a):
+        name = self.p_entry.get_text().strip()
+        pc = self._profile_card()
+        if not name:
+            self.app.toast(_("Escribe un nombre para el perfil."))
+            return
+        if pc is None:
+            self.app.toast(_("Elige antes la tarjeta en el botón de arriba."))
+            return
+        profiles.soft_save(name, pc[0], pc[1], self.fx.settings())
+        self.p_entry.set_text("")
+        self.app.toast(_("Perfil «{name}» guardado para {card}.").format(name=name, card=pc[1]))
+        self.app.refresh_all()
+
+    def _refresh_profiles(self):
+        for r in self.p_rows:
+            self.pg.remove(r)
+        self.p_rows = []
+        pc = self._profile_card()
+        self.pg.set_description(_("Se guardan para: {card}").format(card=pc[1]) if pc else
+                                _("Elige otra tarjeta en el botón de arriba para crear sus perfiles."))
+        self.p_entry.set_sensitive(pc is not None)
+        for e in (profiles.soft_list(pc[0]) if pc else []):
+            row = Adw.ActionRow(title=e["name"])
+            for label, cb, cls in (
+                    (_("Activar"), lambda _b, e=e: self.app.apply_soft_profile(e), "suggested-action"),
+                    (_("Guardar aquí"), lambda _b, e=e: self._overwrite(e), None),
+                    (_("Borrar"), lambda _b, e=e: (profiles.soft_delete(e), self.app.refresh_all()),
+                     "destructive-action")):
+                b = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
+                if cls:
+                    b.add_css_class(cls)
+                b.connect("clicked", cb)
+                row.add_suffix(b)
+            self.pg.add(row)
+            self.p_rows.append(row)
+
+    def _overwrite(self, e):
+        profiles.soft_save(e["name"], e["card"], e["label"], self.fx.settings())
+        self.app.toast(_("Perfil «{name}» actualizado con los valores actuales.").format(name=e["name"]))
+
     def _scale_row(self, g, title, sub, lo, hi, fmt, key):
         row = Adw.ActionRow(title=title, subtitle=sub)
         sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, 1 if fmt == "pct" else 0.5)
@@ -841,3 +941,4 @@ class EfectosSoftware(Page):
             sc.set_value(v)
             val.set_label(f"{v:+.1f}")
         self._upd = False
+        self._refresh_profiles()

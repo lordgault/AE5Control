@@ -207,8 +207,15 @@ class Keeper:
         ok = bool(c and c.ok)
         cfg = config.load()
         active = cfg.get("active_profile", "")
-        prof_items = [MenuItem(n, callback=lambda n=n: self._profile(n), toggle="radio", checked=(n == active))
-                      for n in profiles.list_profiles()] or [MenuItem(_("(no hay perfiles)"), enabled=False)]
+        prof_items = [MenuItem(n, callback=lambda n=n: self._profile(n), toggle="radio", checked=(n == active),
+                               enabled=ok) for n in profiles.list_profiles()]
+        soft = profiles.soft_list()
+        if soft:
+            prof_items.append(MenuItem(separator=True))
+            prof_items += [MenuItem(f"{e['name']} · {e['label']}",
+                                    callback=lambda e=e: profiles.soft_apply(e, c.index if ok else None))
+                           for e in soft]
+        prof_items = prof_items or [MenuItem(_("(no hay perfiles)"), enabled=False)]
         out = c.get(OUTPUT_SELECT) if ok else None
         if self._output_is_ae5():
             fx = bool(c.get(OUTFX, False)) if ok else False
@@ -227,7 +234,7 @@ class Keeper:
             MenuItem(separator=True),
             *dev_menus,
             MenuItem(separator=True),
-            MenuItem(_("Perfiles"), children=prof_items, enabled=ok),
+            MenuItem(_("Perfiles"), children=prof_items),
             MenuItem(_("Auriculares"), callback=lambda: self._output("Headphone"), toggle="radio",
                      checked=(out == "Headphone"), enabled=ok),
             MenuItem(_("Altavoces"), callback=lambda: self._output("Speakers"), toggle="radio",

@@ -72,6 +72,10 @@ def save_settings(s):
 def controls(s):
     """Diccionario {"nodo:Control": valor} con los ajustes actuales."""
     out = {}
+    if not s.get("enabled"):
+        # Desactivados con el filtro en marcha: todo neutro, sin quitar la salida
+        # virtual, para que la música no se corte.
+        s = dict(s, bass=0.0, voice=0.0, clarity=0.0, width=0.0, leveler=False, eq_on=False)
     eq = s["eq"] if s.get("eq_on", True) else [0.0] * 10
     boosts = [s["bass"], s["voice"], s["clarity"]] + [max(0.0, g) for g in eq]
     # Bajar la entrada lo que más sube un filtro, para no saturar.
@@ -345,6 +349,11 @@ def route_to(node, ae5_index):
     Devuelve (ok, texto de error)."""
     from . import pipewire
     s = settings()
+    if not _is_ae5(node, ae5_index) and node.name == s["target"] and running_pid() and not system.simulated():
+        nid = node_id()    # ya pasa por el filtro: no se reinicia (no se corta el sonido)
+        if nid is not None:
+            apply_live(s, nid)
+            return pipewire.set_default(nid), ""
     if _is_ae5(node, ae5_index) or not s["enabled"]:
         if running_pid():
             stop()
@@ -388,6 +397,11 @@ def set_enabled(on, ae5_index):
     cur = current_output()
     if cur is None:
         return False, ""
+    if running_pid() and cur.name == s["target"]:
+        # El filtro ya está en medio: solo se cambian los valores, sin cortar el sonido.
+        return apply_live(s), ""
+    if not on:
+        return True, ""
     return route_to(cur, ae5_index)
 
 
@@ -396,7 +410,7 @@ def ensure_running(ae5_index):
     lo arranca hacia la tarjeta guardada. Devuelve True si lo ha arrancado."""
     from . import pipewire
     s = settings()
-    if not (s["enabled"] and s["active"] and s["target"]) or running_pid() or system.simulated():
+    if not (s["active"] and s["target"]) or running_pid() or system.simulated():
         return False
     nodes, _d = pipewire.nodes("Audio/Sink")
     node = next((n for n in nodes if n.name == s["target"]), None)
