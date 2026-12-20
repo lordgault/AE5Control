@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AE-5 Control. Copyright 2026 Patrick. Licencia del código: GPL-3.0-or-later. Esta ficha: CC0-1.0. -->
+<!-- Ficha AppStream escrita por Claude (IA). -->
+<component type="desktop-application">
+  <id>io.github.lordgault.AE5Control</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>AE-5 Control</name>
+  <summary>Control center for the Sound BlasterX AE-5 Plus</summary>
+  <summary xml:lang="es">Centro de control de la Sound BlasterX AE-5 Plus</summary>
+
+  <developer id="io.github.lordgault">
+    <name>Patrick</name>
+  </developer>
+
+  <description>
+    <p>Outputs, headphone gain, DAC filter, effects, equalizer, microphone and profiles of the Creative Sound BlasterX AE-5 Plus on Linux, using the controls of the kernel driver (snd_hda_codec_ca0132).</p>
+    <ul>
+      <li>First-run assistant that prepares the system so the card works</li>
+      <li>Tray icon and start with the session, loading your last settings or a profile</li>
+      <li>Choose the output and input device separately</li>
+      <li>Basic controls for the other sound cards of the computer</li>
+    </ul>
+    <p xml:lang="es">Salidas, ganancia de auriculares, filtro del DAC, efectos, ecualizador, micrófono y perfiles de la Creative Sound BlasterX AE-5 Plus en Linux, con los controles del driver del kernel (snd_hda_codec_ca0132).</p>
+    <ul xml:lang="es">
+      <li>Asistente de primer arranque que prepara el sistema para que la tarjeta funcione</li>
+      <li>Icono en la bandeja e inicio con la sesión, cargando tus últimos ajustes o un perfil</li>
+      <li>Elección por separado de la salida y la entrada de sonido</li>
+      <li>Controles básicos de las demás tarjetas de sonido del equipo</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.lordgault.AE5Control.desktop</launchable>
+
+  <url type="homepage">https://github.com/lordgault/AE5Control</url>
+  <url type="vcs-browser">https://github.com/lordgault/AE5Control</url>
+  <url type="bugtracker">https://github.com/lordgault/AE5Control/issues</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/lordgault/AE5Control/main/docs/capturas/inicio.png</image>
+      <caption>Card status and volume</caption>
+      <caption xml:lang="es">Estado de la tarjeta y volumen</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/lordgault/AE5Control/main/docs/capturas/eq.png</image>
+      <caption>10-band equalizer of the card's DSP</caption>
+      <caption xml:lang="es">Ecualizador de 10 bandas del DSP de la tarjeta</caption>
+    </screenshot>
+  </screenshots>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.1.0-beta" date="2026-12-20" type="development">
+      <description>
+        <p>First beta.</p>
+        <p xml:lang="es">Primera beta.</p>
+      </description>
+    </release>
+  </releases>
+</component>

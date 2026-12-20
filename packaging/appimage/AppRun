@@ -1,0 +1,6 @@
+#!/bin/sh
+# AppRun de AE-5 Control. Usa el Python 3, GTK 4 y libadwaita del sistema
+# (en Ubuntu: python3-gi, gir1.2-gtk-4.0 y gir1.2-adw-1).
+HERE="$(dirname "$(readlink -f "$0")")"
+export XDG_DATA_DIRS="$HERE/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec "${AE5_PYTHON:-/usr/bin/python3}" "$HERE/usr/bin/ae5-control" "$@"

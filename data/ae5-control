@@ -1,0 +1,13 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Lanzador de AE-5 Control. Busca el paquete en ../share/ae5-control,
+# así funciona igual en /usr (.deb), /app (Flatpak) y dentro de la AppImage.
+import os
+import sys
+
+here = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(here, "..", "share", "ae5-control"))
+sys.path.insert(1, os.path.join(here, ".."))  # desde la carpeta del código, sin instalar
+from ae5control.__main__ import main  # noqa: E402
+
+sys.exit(main())

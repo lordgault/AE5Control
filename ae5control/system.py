@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Datos del sistema: dónde se ejecuta el programa, qué tarjeta es la AE-5
+y cómo lanzar órdenes en el sistema anfitrión."""
+
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+APP_ID = "io.github.lordgault.AE5Control"
+
+MODPROBE_FILE = "/etc/modprobe.d/ae5-plus.conf"
+MODPROBE_LINE = "options snd-hda-intel model=ae5\n"
+OLD_AUTOSTART = Path.home() / ".config" / "autostart" / "ae5-auriculares.desktop"
+AUTOSTART_DIR = Path.home() / ".config" / "autostart"
+KEEPER_AUTOSTART = AUTOSTART_DIR / f"{APP_ID}.Keeper.desktop"
+
+# Subsistemas PCI conocidos de la AE-5 / AE-5 Plus (driver ca0132).
+AE5_SUBSYSTEMS = {"1102:0191": "AE-5 Plus", "1102:0051": "AE-5"}
+
+
+def simulated():
+    return os.environ.get("AE5_SIMULAR") == "1"
+
+
+def packaging():
+    """'flatpak', 'appimage' o 'system' (.deb o instalación a mano)."""
+    if os.path.exists("/.flatpak-info"):
+        return "flatpak"
+    if os.environ.get("APPIMAGE"):
+        return "appimage"
+    return "system"
+
+
+def host_path(path):
+    """Ruta de un archivo del sistema vista desde dentro del programa.
+    En Flatpak, /etc del anfitrión está en /run/host/etc (permiso host-etc)."""
+    if packaging() == "flatpak" and path.startswith("/etc/"):
+        return "/run/host" + path
+    return path
+
+
+def host_cmd(args):
+    """Prepara una orden para ejecutarla en el sistema anfitrión."""
+    if packaging() == "flatpak":
+        return ["flatpak-spawn", "--host"] + list(args)
+    return list(args)
+
+
+def run(args, input_text=None, timeout=20):
+    """Ejecuta una orden del anfitrión. Devuelve (código, salida, error)."""
+    try:
+        p = subprocess.run(host_cmd(args), input=input_text, capture_output=True,
+                           text=True, timeout=timeout)
+        return p.returncode, p.stdout, p.stderr
+    except FileNotFoundError as e:
+        return 127, "", str(e)
+    except subprocess.TimeoutExpired:
+        return 124, "", "tiempo agotado"
+
+
+def have(cmd):
+    if packaging() == "flatpak":
+        code, _, _ = run(["sh", "-c", f"command -v {cmd}"])
+        return code == 0
+    return shutil.which(cmd) is not None
+
+
+def kernel():
+    return os.uname().release
+
+
+def find_card():
+    """Busca la tarjeta Creative con codec AE-5. Devuelve un dict o None.
+
+    Mira /proc/asound/cardN/codec#* («Codec: Creative Sound BlasterX AE-5»)
+    y, si no lo hay, el nombre «Creative» de /proc/asound/cards.
+    """
+    if simulated():
+        return {"index": 0, "id": "Creative", "codec": "Creative Sound BlasterX AE-5 (simulada)",
+                "subsystem": "0x11020191"}
+    base = Path("/proc/asound")
+    found = None
+    for card in sorted(base.glob("card[0-9]*")):
+        idx = int(card.name[4:])
+        for codec in card.glob("codec#*"):
+            try:
+                text = codec.read_text(errors="replace")
+            except OSError:
+                continue
+            m = re.search(r"^Codec: (.*)$", text, re.M)
+            sub = re.search(r"^Subsystem Id: (\S+)", text, re.M)
+            name = m.group(1) if m else ""
+            if "Creative" in name or (sub and sub.group(1).lower().startswith("0x1102")):
+                cid = (card / "id").read_text().strip() if (card / "id").exists() else ""
+                info = {"index": idx, "id": cid, "codec": name,
+                        "subsystem": sub.group(1) if sub else ""}
+                if "AE-5" in name:
+                    return info
+                found = found or info
+    return found
+
+
+def pci_subsystem():
+    """Subsistema PCI de la tarjeta Creative (p. ej. '1102:0191'), leído de /sys."""
+    if simulated():
+        return "1102:0191"
+    for dev in Path("/sys/bus/pci/devices").glob("*"):
+        try:
+            if (dev / "vendor").read_text().strip() != "0x1102":
+                continue
+            if (dev / "class").read_text().strip()[:6] != "0x0403":
+                continue
+            sv = (dev / "subsystem_vendor").read_text().strip()[2:]
+            sd = (dev / "subsystem_device").read_text().strip()[2:]
+            return f"{sv}:{sd}"
+        except OSError:
+            continue
+    return ""
+
+
+def model_forced():
+    """True si el modelo AE-5 está forzado (archivo de modprobe o parámetro activo)."""
+    if simulated():
+        return True
+    if os.path.exists(host_path(MODPROBE_FILE)):
+        return True
+    try:
+        return "ae5" in Path("/sys/module/snd_hda_intel/parameters/model").read_text()
+    except OSError:
+        return False
+
+
+def firmware_loaded():
+    """El driver no publica qué firmware cargó; se comprueba que exista el archivo."""
+    if simulated():
+        return "ctefx.bin"
+    if packaging() == "flatpak":
+        _, out, _ = run(["sh", "-c", "ls /lib/firmware/ctefx* 2>/dev/null"])
+        files = out.split()
+    else:
+        files = [str(p) for p in Path("/lib/firmware").glob("ctefx*")]
+    for name in ("ctefx-desktop.bin", "ctefx.bin"):
+        if any(os.path.basename(f).startswith(name) for f in files):
+            return name
+    return ""
+
+
+def list_cards():
+    """Tarjetas ALSA: lista de dicts {index, id, name} leída de /proc/asound/cards."""
+    if simulated():
+        return [{"index": 0, "id": "Creative", "name": "HDA Creative (AE-5 Plus)"},
+                {"index": 1, "id": "NVidia", "name": "HDA NVidia"},
+                {"index": 2, "id": "Generic", "name": "HD-Audio Generic (Realtek ALC887-VD)"},
+                {"index": 3, "id": "X", "name": "Game Capture HD60 X"},
+                {"index": 4, "id": "R24", "name": "Razer Barracuda X 2.4"}]
+    out = []
+    try:
+        text = Path("/proc/asound/cards").read_text(errors="replace")
+    except OSError:
+        return out
+    for m in re.finditer(r"^\s*(\d+) \[(\S+)\s*\]: .+? - (.*)$", text, re.M):
+        out.append({"index": int(m.group(1)), "id": m.group(2), "name": m.group(3).strip()})
+    return out

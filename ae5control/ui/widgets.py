@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Filas de libadwaita unidas a un control ALSA de la tarjeta."""
+
+from gi.repository import Adw, Gtk, GLib
+
+from .. import alsa
+
+MISSING = "No disponible en esta tarjeta"
+
+
+class Bound:
+    """Base: guarda el control y evita bucles al refrescar."""
+
+    def __init__(self, card, name):
+        self.card = card
+        self.name = name
+        self._updating = False
+        self.available = card.has(name)
+
+    def refresh(self):
+        pass
+
+
+class SwitchRow(Bound):
+    def __init__(self, card, name, title, subtitle="", on_change=None):
+        super().__init__(card, name)
+        self.on_change = on_change
+        self.row = Adw.SwitchRow(title=title, subtitle=subtitle if self.available else MISSING)
+        self.row.set_sensitive(self.available)
+        self.row.connect("notify::active", self._changed)
+        self.refresh()
+
+    def _changed(self, *_):
+        if self._updating:
+            return
+        self.card.set(self.name, self.row.get_active())
+        if self.on_change:
+            self.on_change(self.row.get_active())
+
+    def refresh(self):
+        if not self.available:
+            return
+        self._updating = True
+        self.row.set_active(bool(self.card.get(self.name, False)))
+        self._updating = False
+
+
+class ComboRow(Bound):
+    """Control enumerado. `labels` traduce las opciones del driver."""
+
+    def __init__(self, card, name, title, subtitle="", labels=None, on_change=None):
+        super().__init__(card, name)
+        self.labels = labels or {}
+        self.on_change = on_change
+        self.items = []
+        if self.available:
+            ci = card.info_of(name)
+            if ci.type == alsa.TYPE_ENUMERATED:
+                self.items = list(ci.items)
+            else:
+                self.available = False
+        model = Gtk.StringList.new([self.labels.get(i, i) for i in self.items])
+        self.row = Adw.ComboRow(title=title, subtitle=subtitle if self.available else MISSING, model=model)
+        self.row.set_sensitive(self.available)
+        self.row.connect("notify::selected", self._changed)
+        self.refresh()
+
+    def _changed(self, *_):
+        if self._updating or not self.items:
+            return
+        k = self.row.get_selected()
+        if 0 <= k < len(self.items):
+            self.card.set(self.name, self.items[k])
+            if self.on_change:
+                self.on_change(self.items[k])
+
+    def refresh(self):
+        if not self.available:
+            return
+        v = self.card.get(self.name)
+        if v in self.items:
+            self._updating = True
+            self.row.set_selected(self.items.index(v))
+            self._updating = False
+
+
+class ScaleRow(Bound):
+    """Control entero con deslizador. `fmt` da el texto del valor."""
+
+    def __init__(self, card, name, title, subtitle="", fmt=None, width=260):
+        super().__init__(card, name)
+        self.fmt = fmt or (lambda v, ci: str(v))
+        self.row = Adw.ActionRow(title=title, subtitle=subtitle if self.available else MISSING)
+        self.ci = card.info_of(name) if self.available else None
+        if self.ci is None or self.ci.type != alsa.TYPE_INTEGER:
+            self.available = False
+            self.row.set_subtitle(MISSING)
+        lo, hi = (self.ci.min, self.ci.max) if self.available else (0, 1)
+        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, max(1, (self.ci.step if self.available else 1) or 1))
+        self.scale.set_draw_value(False)
+        self.scale.set_size_request(width, -1)
+        self.scale.set_valign(Gtk.Align.CENTER)
+        self.value = Gtk.Label(css_classes=["value-label"], width_chars=6, xalign=1)
+        self.row.add_suffix(self.scale)
+        self.row.add_suffix(self.value)
+        self.row.set_sensitive(self.available)
+        self._pending = None
+        self.scale.connect("value-changed", self._changed)
+        self.refresh()
+
+    def _changed(self, *_):
+        v = int(round(self.scale.get_value()))
+        if self.available:
+            self.value.set_label(self.fmt(v, self.ci))
+        if self._updating:
+            return
+        # Escribir como mucho cada 60 ms mientras se arrastra.
+        self._pending = v
+        if not getattr(self, "_timer", None):
+            self._timer = GLib.timeout_add(60, self._flush)
+
+    def _flush(self):
+        self._timer = None
+        if self._pending is not None:
+            self.card.set(self.name, self._pending)
+            self._pending = None
+        return False
+
+    def refresh(self):
+        if not self.available:
+            return
+        v = self.card.get(self.name, self.ci.min)
+        self._updating = True
+        self.scale.set_value(v)
+        self.value.set_label(self.fmt(v, self.ci))
+        self._updating = False
+
+
+def untested_tag():
+    return Gtk.Label(label="sin probar", css_classes=["tag-untested"], valign=Gtk.Align.CENTER)
+
+
+def group(title, description="", untested=False):
+    g = Adw.PreferencesGroup(title=title, description=description)
+    if untested:
+        g.set_header_suffix(untested_tag())
+    return g

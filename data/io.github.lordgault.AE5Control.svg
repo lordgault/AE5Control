@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#18191d"/>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="none" stroke="#e3202d" stroke-width="4"/>
+  <g fill="#e3202d">
+    <rect x="30" y="52" width="10" height="44" rx="5"/>
+    <rect x="48" y="36" width="10" height="60" rx="5"/>
+    <rect x="66" y="60" width="10" height="36" rx="5"/>
+    <rect x="84" y="44" width="10" height="52" rx="5"/>
+  </g>
+  <text x="64" y="30" font-family="sans-serif" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">AE-5</text>
+</svg>

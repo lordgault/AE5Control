@@ -1,0 +1,279 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Aplicación y ventana principal."""
+
+from pathlib import Path
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gtk, Gdk, Gio, GLib  # noqa: E402
+
+from .. import __version__, card as C, config, profiles, system  # noqa: E402
+from .pages import Inicio, Salidas, Efectos, Ecualizador, Microfono, Perfiles, Diagnostico, Controles  # noqa: E402
+from .wizard import Asistente  # noqa: E402
+
+NAV = [
+    ("AUDIO", None),
+    ("inicio", Inicio), ("salidas", Salidas), ("efectos", Efectos), ("eq", Ecualizador),
+    ("mic", Microfono), ("perfiles", Perfiles), ("controles", Controles),
+    ("SISTEMA", None),
+    ("diag", Diagnostico), ("asistente", Asistente),
+]
+NAV_LABELS = {"asistente": "Primer arranque", "controles": "Otras tarjetas"}
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=system.APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        self.win = None
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        css = Gtk.CssProvider()
+        css.load_from_path(str(Path(__file__).with_name("style.css")))
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        if Adw.get_minor_version() >= 6:  # variables CSS de libadwaita 1.6+
+            css2 = Gtk.CssProvider()
+            css2.load_from_path(str(Path(__file__).with_name("style-vars.css")))
+            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css2,
+                                                      Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        about = Gio.SimpleAction.new("about", None)
+        about.connect("activate", self._about)
+        self.add_action(about)
+
+    def do_activate(self):
+        if self.win:
+            self.win.present()
+            return
+        self.card = C.Card()
+        self.status = C.Status(self.card)
+        profiles.ensure_default(self.card)
+        self._build()
+        self.refresh_all()
+        from .. import keeper, fixes
+        if system.KEEPER_AUTOSTART.exists() and not keeper.running_pid():
+            fixes.start_keeper_now()  # p. ej. si se salió desde la bandeja
+        if not config.load().get("first_run_done"):
+            self.show_page("asistente")
+        self.win.present()
+
+    # ----- ventana -----
+    WIN_FILE = "ventana.json"   # aparte de config.json para no pisarse con el guardián
+
+    def _restore_size(self):
+        import json
+        w, h, maxed = 1180, 800, False
+        try:
+            d = json.loads((config.config_dir() / self.WIN_FILE).read_text())
+            w, h = max(600, int(d["width"])), max(400, int(d["height"]))
+            maxed = bool(d.get("maximized"))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        self.win.set_default_size(w, h)
+        if maxed:
+            self.win.maximize()
+        self._size_timer = 0
+        for prop in ("default-width", "default-height", "maximized"):
+            self.win.connect(f"notify::{prop}", self._size_changed)
+        self.win.connect("close-request", lambda *_: (self._save_size(), False)[1])
+
+    def _size_changed(self, *_):
+        # se guarda medio segundo después de soltar, no en cada píxel del arrastre
+        if self._size_timer:
+            GLib.source_remove(self._size_timer)
+        self._size_timer = GLib.timeout_add(500, self._save_size)
+
+    def _save_size(self):
+        import json
+        self._size_timer = 0
+        maxed = self.win.is_maximized()
+        p = config.config_dir() / self.WIN_FILE
+        try:
+            old = json.loads(p.read_text())
+        except (OSError, ValueError):
+            old = {}
+        d = {"width": old.get("width", 1180), "height": old.get("height", 800), "maximized": maxed}
+        if not maxed:   # maximizada: se recuerda el tamaño de antes para cuando se restaure
+            w, h = self.win.get_default_size()
+            if w > 0 and h > 0:
+                d["width"], d["height"] = w, h
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(d))
+        except OSError:
+            pass
+        return False
+
+    def _build(self):
+        self.win = Adw.ApplicationWindow(application=self, title="AE-5 Control")
+        self._restore_size()
+        self.toasts = Adw.ToastOverlay()
+
+        tv = Adw.ToolbarView()
+        hb = Adw.HeaderBar()
+        hb.set_title_widget(Adw.WindowTitle(title="AE-5 Control",
+                                            subtitle="Centro de control de la Sound BlasterX AE-5 Plus"))
+        self.pill_out = Gtk.Label()
+        self.dev_pop = Gtk.Popover()
+        self.dev_pop.connect("show", self._fill_devices)
+        self.dev_btn = Gtk.MenuButton(child=self.pill_out, popover=self.dev_pop, css_classes=["pill-menu"],
+                                      tooltip_text="Elegir la tarjeta de salida y de entrada")
+        hb.pack_start(self.dev_btn)
+        menu = Gio.Menu()
+        menu.append("Acerca de AE-5 Control", "app.about")
+        hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu))
+        self.pill_state = Gtk.Label(css_classes=["pill"])
+        self.pill_prof = Gtk.Label(css_classes=["pill", "pill-accent"])
+        hb.pack_end(self.pill_state)
+        hb.pack_end(self.pill_prof)
+        tv.add_top_bar(hb)
+
+        body = Gtk.Box()
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["sidebar-box"])
+        side.set_size_request(210, -1)
+        self.stack = Gtk.Stack(hexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.pages = {}
+        self.nav_rows = {}
+        lb = None
+        for key, cls in NAV:
+            if cls is None:
+                side.append(Gtk.Label(label=key, xalign=0, css_classes=["sidebar-group"]))
+                lb = Gtk.ListBox(css_classes=["navigation-sidebar"])
+                lb.connect("row-activated", self._nav)
+                side.append(lb)
+                continue
+            page = cls(self)
+            self.pages[key] = page
+            self.stack.add_named(page.widget, key)
+            row = Gtk.ListBoxRow()
+            row.key = key
+            b = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6, margin_start=6)
+            b.append(Gtk.Image.new_from_icon_name(cls.icon))
+            b.append(Gtk.Label(label=NAV_LABELS.get(key, cls.title), xalign=0))
+            row.set_child(b)
+            lb.append(row)
+            self.nav_rows[key] = (lb, row)
+        body.append(side)
+        body.append(self.stack)
+        tv.set_content(body)
+        self.statusbar = Gtk.Label(xalign=0, css_classes=["statusbar"])
+        tv.add_bottom_bar(self.statusbar)
+        self.toasts.set_child(tv)
+        self.win.set_content(self.toasts)
+        self.show_page("inicio")
+
+    def _nav(self, lb, row):
+        self.show_page(row.key)
+
+    def show_page(self, key):
+        target_lb, target_row = self.nav_rows[key]
+        for lb in {lb for lb, _ in self.nav_rows.values()}:
+            if lb is not target_lb:
+                lb.unselect_all()
+        target_lb.select_row(target_row)
+        self.stack.set_visible_child_name(key)
+        self.pages[key].refresh()
+
+    def _fill_devices(self, *_):
+        from .. import pipewire
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_top=8, margin_bottom=8,
+                      margin_start=8, margin_end=8)
+        for mc, title in (("Audio/Sink", "Salida de sonido"), ("Audio/Source", "Entrada (micrófono)")):
+            box.append(Gtk.Label(label=title, xalign=0, css_classes=["heading"]))
+            nodes, default = pipewire.nodes(mc)
+            first = None
+            for n in nodes:
+                b = Gtk.CheckButton(label=n.description, active=(n.id == default))
+                if first is None:
+                    first = b
+                else:
+                    b.set_group(first)
+                b.connect("toggled", self._device_chosen, mc, n)
+                box.append(b)
+            if not nodes:
+                box.append(Gtk.Label(label="PipeWire no muestra ninguna", xalign=0, css_classes=["dim-label"]))
+            box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
+        box.append(Gtk.Label(label="La tarjeta elegida pasa a ser la de Ubuntu. Las opciones propias de la AE-5\n"
+                                   "siguen en sus páginas; las de las demás, en «Otras tarjetas».",
+                             xalign=0, css_classes=["dim-label", "caption"]))
+        self.dev_pop.set_child(box)
+
+    def _device_chosen(self, btn, mc, node):
+        from .. import pipewire
+        if not btn.get_active():
+            return
+        if pipewire.set_default_node(mc, node.id):
+            self.toast(f"{'Salida' if mc == 'Audio/Sink' else 'Entrada'}: {node.description}")
+        else:
+            self.toast("No se pudo cambiar la tarjeta.")
+        self.refresh_all()
+
+    def toast(self, text):
+        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=4))
+
+    # ----- estado -----
+    def refresh_status(self):
+        self.status = C.Status(self.card)
+        st = self.status
+        mode = {"Headphone": "Auriculares", "Speakers": "Altavoces"}.get(st.output_select, st.output_select or "?")
+        from .. import pipewire
+        nodes, default = pipewire.nodes("Audio/Sink")
+        cur = next((n for n in nodes if n.id == default), None)
+        if cur is not None and self.card.ok and cur.card == self.card.index:
+            self.pill_out.set_label(f"AE-5 Plus · {mode} (trasera)  ▾")
+        elif cur is not None:
+            self.pill_out.set_label(f"Salida: {cur.description[:40]}  ▾")
+        else:
+            self.pill_out.set_label("Elegir tarjeta  ▾")
+        errors = [t for g, t in st.problems() if g == "error"]
+        self.pill_state.set_label("✓ Tarjeta correcta" if not errors else f"✗ {len(errors)} problema(s)")
+        for c in ("pill-ok", "pill-bad"):
+            self.pill_state.remove_css_class(c)
+        self.pill_state.add_css_class("pill-ok" if not errors else "pill-bad")
+        prof = config.load().get("active_profile") or "sin perfil"
+        self.pill_prof.set_label(f"Perfil: {prof}")
+        idx = self.card.index if self.card.ok else "-"
+        sim = " · SIMULADA" if system.simulated() else ""
+        self.statusbar.set_label(
+            f"AE-5 Control {__version__} · tarjeta {idx} · modelo {'ae5' if st.ae5_model else '?'} · "
+            f"{system.packaging()} · kernel {st.kernel}{sim}")
+
+    def refresh_all(self):
+        self.refresh_status()
+        for p in self.pages.values():
+            p.refresh()
+
+    # ----- acciones -----
+    def apply_profile(self, name):
+        failed = profiles.apply(self.card, name)
+        cfg = config.load()
+        cfg["active_profile"] = name
+        config.save(cfg)
+        self.refresh_all()
+        if failed:
+            self.toast(f"Perfil «{name}» aplicado; {len(failed)} control(es) no se pudieron poner.")
+        else:
+            self.toast(f"Perfil «{name}» aplicado.")
+
+    def undo_fix(self, fx):
+        from .. import fixes
+        ok, msg = fx.undo()
+        if ok:
+            fixes.record(fx.id, False)
+        self.toast(msg)
+        self.refresh_all()
+
+    def _about(self, *_):
+        about = Adw.AboutWindow(
+            transient_for=self.win, application_name="AE-5 Control", application_icon=system.APP_ID,
+            version=__version__, developer_name="Patrick",
+            comments="Centro de control para la Creative Sound BlasterX AE-5 Plus en Linux.\n"
+                     "Interfaz inspirada en el aspecto de Project Atlas; código propio.",
+            license_type=Gtk.License.GPL_3_0, website="https://github.com/lordgault/AE5Control")
+        about.present()
+
+
+def main(argv):
+    return App().run(argv)

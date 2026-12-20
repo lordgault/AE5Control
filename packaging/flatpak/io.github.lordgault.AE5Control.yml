@@ -1,0 +1,33 @@
+# Manifiesto Flatpak de AE-5 Control (v0.1 beta). Sin probar todavía.
+# Compilar e instalar (desde la carpeta del proyecto):
+#   flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.lordgault.AE5Control.yml
+app-id: io.github.lordgault.AE5Control
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: ae5-control
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  # Controles ALSA de la tarjeta (/dev/snd)
+  - --device=all
+  # Leer /etc/modprobe.d/ae5-plus.conf del sistema (solo lectura)
+  - --filesystem=host-etc:ro
+  # Arranque automático del guardián
+  - --filesystem=xdg-config/autostart:create
+  # Lanzar wpctl, pw-dump, pkexec y Configuración de GNOME en el sistema (flatpak-spawn --host)
+  - --talk-name=org.freedesktop.Flatpak
+  - --talk-name=org.kde.StatusNotifierWatcher
+modules:
+  - name: ae5-control
+    buildsystem: simple
+    build-commands:
+      - ./tools/install.sh /app
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - build-flatpak
+          - .flatpak-builder
+          - dist

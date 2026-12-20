@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""La tarjeta AE-5: abre sus controles y resume su estado."""
+
+from . import alsa, system, pipewire
+
+# Nombres de controles (los mismos que da `amixer -c N controls`).
+OUTPUT_SELECT = "Output Select"
+AUTO_DETECT = "HP/Speaker Auto Detect Playback Switch"
+FRONT_SW = "Front Playback Switch"
+HP_GAIN = "AE-5: Headphone Gain"
+SOUND_FILTER = "AE-5: Sound Filter"
+MIC_BOOST = "Mic Boost Capture Switch"
+AE5_CONTROLS = (HP_GAIN, SOUND_FILTER)
+
+
+class Card:
+    """Una tarjeta ALSA. Sin índice, busca la AE-5."""
+
+    def __init__(self, index=None):
+        if index is None:
+            self.info = system.find_card()
+        else:
+            self.info = next((c for c in system.list_cards() if c["index"] == index), None)
+        self.mixer = None
+        self.error = ""
+        if not self.info:
+            self.error = "No se encuentra ninguna tarjeta Creative." if index is None else f"No existe la tarjeta {index}."
+            return
+        try:
+            if system.simulated():
+                self.mixer = alsa.FakeMixer(self.info["index"])
+            else:
+                self.mixer = alsa.Mixer(self.info["index"])
+        except (alsa.AlsaError, OSError) as e:
+            self.error = str(e)
+
+    @property
+    def index(self):
+        return self.info["index"] if self.info else None
+
+    @property
+    def ok(self):
+        return self.mixer is not None
+
+    def has(self, name):
+        return self.ok and self.mixer.has(name)
+
+    def get(self, name, default=None):
+        try:
+            return self.mixer.get(name) if self.has(name) else default
+        except alsa.AlsaError:
+            return default
+
+    def set(self, name, value):
+        if not self.has(name):
+            return False
+        try:
+            self.mixer.set(name, value)
+            return True
+        except alsa.AlsaError:
+            return False
+
+    def info_of(self, name):
+        return self.mixer.info(name) if self.has(name) else None
+
+    def mixer_controls(self):
+        """Controles que se pueden cambiar (interfaz MIXER y escribibles), en orden."""
+        if not self.ok:
+            return []
+        out = []
+        for n in self.mixer.names():
+            try:
+                ci = self.mixer.info(n)
+            except alsa.AlsaError:
+                continue
+            if ci.iface == alsa.IFACE_MIXER and ci.writable and ci.type in (
+                    alsa.TYPE_BOOLEAN, alsa.TYPE_INTEGER, alsa.TYPE_ENUMERATED):
+                out.append(ci)
+        return out
+
+    def is_ae5_model(self):
+        """True si el driver la trata como AE-5 (existen sus controles propios)."""
+        return all(self.has(n) for n in AE5_CONTROLS)
+
+
+class Status:
+    """Fotografía del estado para Inicio y Diagnóstico."""
+
+    def __init__(self, card):
+        self.card = card
+        self.kernel = system.kernel()
+        self.subsystem = system.pci_subsystem()
+        self.model_forced = system.model_forced()
+        self.firmware = system.firmware_loaded()
+        self.ae5_model = card.ok and card.is_ae5_model()
+        self.front_on = bool(card.get(FRONT_SW, False))
+        self.output_select = card.get(OUTPUT_SELECT, "")
+        self.auto_detect = bool(card.get(AUTO_DETECT, False))
+        self.pw = pipewire.state(card.index) if card.ok else pipewire.PwState()
+
+    def problems(self):
+        """Lista de (gravedad, texto). gravedad: 'error' o 'aviso'."""
+        out = []
+        if not self.card.ok:
+            out.append(("error", self.card.error or "No se puede abrir la tarjeta."))
+            return out
+        if not self.ae5_model:
+            sub = f" (subsistema {self.subsystem})" if self.subsystem else ""
+            out.append(("error", "El driver no trata la tarjeta como AE-5" + sub +
+                        ": faltan la ganancia de auriculares y el filtro. Fuerza el modelo AE-5 en el asistente y reinicia."))
+        if not self.firmware:
+            out.append(("aviso", "No se encuentra el firmware ctefx (paquete linux-firmware)."))
+        if not self.front_on:
+            out.append(("error", "El canal «Front» está silenciado: la tarjeta no suena por la toma trasera."))
+        if self.pw.ok and self.pw.headphones_route:
+            out.append(("error", "En Configuración → Sonido está elegida una salida «Auriculares / …», que silencia «Front». Elige «Línea de salida / Altavoz – CA0132»."))
+        if self.pw.ok and not self.pw.default_sink:
+            out.append(("aviso", "La AE-5 no es la salida de sonido predeterminada."))
+        if not self.pw.ok:
+            out.append(("aviso", "No se puede consultar PipeWire: " + (self.pw.error or "sin datos")))
+        if not self.model_forced:
+            out.append(("aviso", "El modelo AE-5 no está forzado: en algunos arranques la tarjeta se identifica como Sound Blaster Z."))
+        return out
+
+    def report(self):
+        c = self.card
+        lines = [
+            "AE-5 Control · informe",
+            f"Kernel: {self.kernel}",
+            f"Empaquetado: {system.packaging()}",
+            f"Tarjeta: {c.info}",
+            f"Subsistema PCI: {self.subsystem or '?'}",
+            f"Modelo AE-5 activo: {self.ae5_model} · forzado: {self.model_forced}",
+            f"Firmware: {self.firmware or 'no encontrado'}",
+            f"Front: {self.front_on} · Output Select: {self.output_select} · Auto Detect: {self.auto_detect}",
+            f"PipeWire: dispositivo {self.pw.device_id} · salida {self.pw.sink_name} · perfil {self.pw.profile} · rutas {self.pw.routes} · predeterminada {self.pw.default_sink}",
+            "Problemas:",
+        ]
+        lines += [f"  [{g}] {t}" for g, t in self.problems()] or ["  ninguno"]
+        return "\n".join(lines)

@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Configuración del programa en ~/.config/ae5-control/config.json."""
+
+import json
+import os
+from pathlib import Path
+
+from . import system
+
+
+def config_dir():
+    # En Flatpak XDG_CONFIG_HOME apunta a ~/.var/app/<id>/config; está bien:
+    # la configuración del programa es suya. El arranque automático va aparte.
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    d = Path(base) / ("ae5-control-simulada" if system.simulated() else "ae5-control")
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+DEFAULTS = {
+    "first_run_done": False,
+    "output_mode": "Headphone",     # lo que el guardián mantiene en «Output Select»
+    "auto_detect": True,            # «HP/Speaker Auto Detect»
+    "keeper_mic_boost": None,       # p. ej. "30 dB" si el usuario eligió ese ajuste
+    "applied_fixes": [],            # identificadores de arreglos aplicados
+    "active_profile": "",
+    "startup_load": "last",         # "none", "last" o "profile:<nombre>"
+    "tray": True,                   # icono en la bandeja (lo pone el guardián)
+}
+
+
+def load():
+    p = config_dir() / "config.json"
+    data = dict(DEFAULTS)
+    try:
+        data.update(json.loads(p.read_text()))
+    except (OSError, ValueError):
+        pass
+    return data
+
+
+def save(data):
+    p = config_dir() / "config.json"
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    tmp.replace(p)
