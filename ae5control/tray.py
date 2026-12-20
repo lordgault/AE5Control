@@ -122,21 +122,32 @@ class Tray:
         self.root = MenuItem()
         self.bus = None
         self._ids = []
+        # Identificador fijo por elemento (ruta de etiquetas en el menú). Si los
+        # números cambiaran al rehacer el menú, la extensión AppIndicator de GNOME
+        # mezcla los elementos viejos con los nuevos (Registro, Entrada 44).
+        self._stable = {}
+        self._next_id = 1
         self._rebuild()
 
     # ----- menú -----
     def _rebuild(self):
         self.items = {0: self.root}
         self.root.children = self.build_menu()
-        counter = [1]
 
-        def number(item):
-            for ch in item.children:
-                ch.id = counter[0]
-                counter[0] += 1
+        def number(item, path):
+            seen = set()
+            for pos, ch in enumerate(item.children):
+                key = path + (("---sep", pos) if ch.separator else (ch.label,))
+                while key in seen:   # dos elementos con la misma etiqueta
+                    key = key + ("+",)
+                seen.add(key)
+                if key not in self._stable:
+                    self._stable[key] = self._next_id
+                    self._next_id += 1
+                ch.id = self._stable[key]
                 self.items[ch.id] = ch
-                number(ch)
-        number(self.root)
+                number(ch, key)
+        number(self.root, ())
 
     def refresh_menu(self):
         self._rebuild()
