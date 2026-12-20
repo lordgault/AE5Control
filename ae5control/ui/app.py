@@ -9,13 +9,14 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk, Gdk, Gio, GLib  # noqa: E402
 
 from .. import __version__, card as C, config, profiles, system  # noqa: E402
-from .pages import Inicio, Salidas, Efectos, Ecualizador, Microfono, Perfiles, Diagnostico, Controles  # noqa: E402
+from .pages import (Inicio, Salidas, Efectos, Ecualizador, EfectosSoftware, Microfono, Perfiles,  # noqa: E402
+                    Diagnostico, Controles)
 from .wizard import Asistente  # noqa: E402
 from ..i18n import _  # noqa: E402
 
 NAV = [
     (_("AUDIO"), None),
-    ("inicio", Inicio), ("salidas", Salidas), ("efectos", Efectos), ("eq", Ecualizador),
+    ("inicio", Inicio), ("salidas", Salidas), ("efectos", Efectos), ("eq", Ecualizador), ("softfx", EfectosSoftware),
     ("mic", Microfono), ("perfiles", Perfiles), ("controles", Controles),
     (_("SISTEMA"), None),
     ("diag", Diagnostico), ("asistente", Asistente),
@@ -56,6 +57,8 @@ class App(Adw.Application):
         from .. import keeper, fixes
         if system.KEEPER_AUTOSTART.exists() and not keeper.running_pid():
             fixes.start_keeper_now()  # p. ej. si se salió desde la bandeja
+        from .. import softfx
+        softfx.ensure_running(self.card.index if self.card.ok else None)
         if not config.load().get("first_run_done"):
             self.show_page("asistente")
         self.win.present()
@@ -197,7 +200,7 @@ class App(Adw.Application):
                 box.append(Gtk.Label(label=_("PipeWire no muestra ninguna"), xalign=0, css_classes=["dim-label"]))
             box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
         box.append(Gtk.Label(label=_("La tarjeta elegida pasa a ser la de Ubuntu. Las opciones propias de la AE-5\n"
-                                   "siguen en sus páginas; las de las demás, en «Otras tarjetas»."),
+                                   "siguen en sus páginas; con las demás tarjetas, los efectos están en «Efectos por software»."),
                              xalign=0, css_classes=["dim-label", "caption"]))
         self.dev_pop.set_child(box)
 
@@ -205,7 +208,12 @@ class App(Adw.Application):
         from .. import pipewire
         if not btn.get_active():
             return
-        if pipewire.set_default_node(mc, node.id):
+        if mc == "Audio/Sink":
+            from .. import softfx
+            ok, _err = softfx.route_to(node, self.card.index if self.card.ok else None)
+        else:
+            ok = pipewire.set_default_node(mc, node.id)
+        if ok:
             self.toast((_("Salida: {name}") if mc == "Audio/Sink" else _("Entrada: {name}")).format(name=node.description))
         else:
             self.toast(_("No se pudo cambiar la tarjeta."))

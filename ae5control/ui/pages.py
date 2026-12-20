@@ -683,3 +683,161 @@ class Controles(Page):
         self._upd = False
         if self.cards:
             self._show(self.cards[idx]["index"])
+
+
+class EfectosSoftware(Page):
+    """Efectos por software (filter-chain de PipeWire) para las tarjetas sin DSP."""
+    icon = "applications-multimedia-symbolic"
+    title = _("Efectos por software")
+    subtitle = _("Para las tarjetas que no son la AE-5 (USB, HDMI…). Se hacen con filtros de PipeWire: "
+                 "se parecen a los de la AE-5, pero no son los mismos, y gastan algo de CPU.")
+
+    def build(self):
+        from .. import softfx
+        self.fx = softfx
+        self.s = softfx.settings()
+        self._upd = False
+        self._timer = 0
+        g = self.add(group(_("Estado")))
+        self.on_row = Adw.SwitchRow(title=_("Efectos por software activados"))
+        self.on_row.connect("notify::active", self._on_changed)
+        g.add(self.on_row)
+
+        g = self.add(group(_("Efectos"), untested=True))
+        self.scales = {}
+        for key, title, sub, lo, hi, fmt in (
+                ("bass", _("Graves"), _("Realce por debajo de 100 Hz (parecido a X-Bass)"), 0, 12, "db"),
+                ("voice", _("Voces"), _("Realce en 2,5 kHz (parecido a Dialog Plus)"), 0, 9, "db"),
+                ("clarity", _("Claridad"), _("Realce de agudos desde 8 kHz (no es el Crystalizer)"), 0, 9, "db"),
+                ("width", _("Amplitud estéreo"), _("Abre el sonido estéreo (parecido a Surround)"), 0, 100, "pct")):
+            self.scales[key] = self._scale_row(g, title, sub, lo, hi, fmt, key)
+        self.lev_row = Adw.SwitchRow(title=_("Volumen igualado"),
+                                     subtitle=_("Sube lo flojo y baja lo fuerte (parecido a Smart Volume)"))
+        self.lev_row.connect("notify::active", self._lev_changed)
+        g.add(self.lev_row)
+        self.scales["leveler_level"] = self._scale_row(g, _("Nivel del volumen igualado"), "", 0, 100, "pct",
+                                                       "leveler_level")
+
+        g = self.add(group(_("Ecualizador"), _("10 bandas, de −12 a +12 dB."), untested=True))
+        self.eq_row = Adw.SwitchRow(title=_("Activado"))
+        self.eq_row.connect("notify::active", self._eq_on_changed)
+        flat = Gtk.Button(label=_("Poner a 0 dB"), valign=Gtk.Align.CENTER)
+        flat.connect("clicked", self._flat)
+        self.eq_row.add_suffix(flat)
+        g.add(self.eq_row)
+        bands = Gtk.Box(spacing=6, homogeneous=True, css_classes=["card", "eq-box"])
+        self.bands = []
+        for i, f in enumerate(softfx.EQ_FREQS):
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            val = Gtk.Label(css_classes=["value-label", "caption"])
+            sc = Gtk.Scale.new_with_range(Gtk.Orientation.VERTICAL, -softfx.EQ_RANGE, softfx.EQ_RANGE, 0.5)
+            sc.set_inverted(True)
+            sc.set_draw_value(False)
+            sc.set_size_request(-1, 200)
+            sc.add_mark(0, Gtk.PositionType.RIGHT, None)
+            col.append(val)
+            col.append(sc)
+            col.append(Gtk.Label(label=f"{f // 1000}k" if f >= 1000 else str(f), css_classes=["dim-label", "caption"]))
+            bands.append(col)
+            self.bands.append((sc, val))
+            sc.connect("value-changed", self._band_changed, i, val)
+        g2 = self.add(Adw.PreferencesGroup())
+        g2.add(bands)
+
+    def _scale_row(self, g, title, sub, lo, hi, fmt, key):
+        row = Adw.ActionRow(title=title, subtitle=sub)
+        sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, 1 if fmt == "pct" else 0.5)
+        sc.set_draw_value(False)
+        sc.set_size_request(260, -1)
+        sc.set_valign(Gtk.Align.CENTER)
+        val = Gtk.Label(css_classes=["value-label"], width_chars=7, xalign=1)
+        row.add_suffix(sc)
+        row.add_suffix(val)
+        g.add(row)
+        sc.connect("value-changed", self._scale_changed, key, fmt, val)
+        return sc, val, fmt, row
+
+    @staticmethod
+    def _fmt(v, fmt):
+        return f"{round(v)} %" if fmt == "pct" else f"+{v:.1f} dB" if v > 0 else f"{v:.1f} dB"
+
+    # ----- cambios -----
+    def _changed(self):
+        self.fx.save_settings(self.s)
+        if self._timer:
+            GLib.source_remove(self._timer)
+        self._timer = GLib.timeout_add(120, self._apply)
+
+    def _apply(self):
+        self._timer = 0
+        if self.fx.running_pid():
+            self.fx.apply_live(self.s)
+        return False
+
+    def _scale_changed(self, sc, key, fmt, val):
+        v = sc.get_value()
+        val.set_label(self._fmt(v, fmt))
+        if self._upd:
+            return
+        self.s[key] = v / 100 if key == "width" else (int(v) if key == "leveler_level" else v)
+        self._changed()
+
+    def _band_changed(self, sc, i, val):
+        v = sc.get_value()
+        val.set_label(f"{v:+.1f}")
+        if self._upd:
+            return
+        self.s["eq"][i] = v
+        self._changed()
+
+    def _flat(self, *_a):
+        for sc, _v in self.bands:
+            sc.set_value(0)
+
+    def _lev_changed(self, *_a):
+        self.scales["leveler_level"][3].set_sensitive(self.lev_row.get_active())
+        if self._upd:
+            return
+        self.s["leveler"] = self.lev_row.get_active()
+        self._changed()
+
+    def _eq_on_changed(self, *_a):
+        if self._upd:
+            return
+        self.s["eq_on"] = self.eq_row.get_active()
+        self._changed()
+
+    def _on_changed(self, *_a):
+        if self._upd:
+            return
+        ok, err = self.fx.set_enabled(self.on_row.get_active(), self.card.index if self.card.ok else None)
+        if not ok and self.on_row.get_active() and err:
+            self.app.toast(_("No se pudieron poner los efectos: {e}").format(e=err))
+        self.app.refresh_all()
+
+    def refresh(self):
+        self.s = self.fx.settings()
+        self._upd = True
+        self.on_row.set_active(bool(self.s["enabled"]))
+        cur = self.fx.current_output()
+        if cur is None:
+            sub = _("PipeWire no muestra ninguna salida.")
+        elif self.card.ok and cur.card == self.card.index:
+            sub = _("La salida es ahora la AE-5, que usa sus propios efectos (páginas Efectos y Ecualizador). "
+                    "Estos se aplican cuando eliges otra tarjeta en el botón de arriba.")
+        elif self.s["enabled"] and self.fx.running_pid():
+            sub = _("Se aplican a: {name}").format(name=cur.description)
+        else:
+            sub = _("Se aplicarán a: {name}").format(name=cur.description)
+        self.on_row.set_subtitle(sub)
+        for key, (sc, val, fmt, _row) in self.scales.items():
+            v = self.s[key] * 100 if key == "width" else self.s[key]
+            sc.set_value(v)
+            val.set_label(self._fmt(v, fmt))
+        self.lev_row.set_active(bool(self.s["leveler"]))
+        self.scales["leveler_level"][3].set_sensitive(bool(self.s["leveler"]))
+        self.eq_row.set_active(bool(self.s.get("eq_on", True)))
+        for (sc, val), v in zip(self.bands, self.s["eq"]):
+            sc.set_value(v)
+            val.set_label(f"{v:+.1f}")
+        self._upd = False

@@ -217,10 +217,15 @@ def nodes(media_class):
                     default_name = m["value"].get("name", "")
         if o.get("type") == "PipeWire:Interface:Device":
             dev_card[o.get("id")] = _card_of(props)
+    from . import softfx
     result, default_id = [], None
+    if default_name == softfx.NODE_NAME:   # el filtro de efectos es la salida: cuenta como la tarjeta a la que manda el sonido
+        default_name = softfx.settings().get("target", "")
     for o in objs:
         props = (o.get("info") or {}).get("props") or {}
         if o.get("type") != "PipeWire:Interface:Node" or props.get("media.class") != media_class:
+            continue
+        if props.get("node.name") == softfx.NODE_NAME:
             continue
         card = _card_of(props)
         if card is None:

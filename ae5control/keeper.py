@@ -23,7 +23,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-from . import config, pipewire, profiles, system
+from . import config, pipewire, profiles, softfx, system
 from .card import Card, OUTPUT_SELECT, AUTO_DETECT, MIC_BOOST
 from .i18n import _
 
@@ -168,6 +168,10 @@ class Keeper:
             if cfg.get("auto_detect", True) and self.card.has(AUTO_DETECT) and not self.card.get(AUTO_DETECT, True):
                 apply_outputs(self.card, cfg)
                 log(_("PipeWire había restablecido los ajustes: vueltos a poner."))
+            if self.tick % 5 == 0 and softfx.ensure_running(self.card.index):
+                log(_("Efectos por software en marcha."))
+                if self.tray:
+                    self.tray.refresh_menu()
             self.tick += 1
             if self.tick * INTERVAL >= SNAPSHOT_EVERY:
                 self.tick = 0
@@ -206,11 +210,15 @@ class Keeper:
         prof_items = [MenuItem(n, callback=lambda n=n: self._profile(n), toggle="radio", checked=(n == active))
                       for n in profiles.list_profiles()] or [MenuItem(_("(no hay perfiles)"), enabled=False)]
         out = c.get(OUTPUT_SELECT) if ok else None
-        fx = bool(c.get(OUTFX, False)) if ok else False
+        if self._output_is_ae5():
+            fx = bool(c.get(OUTFX, False)) if ok else False
+            fx_enabled = ok and c.has(OUTFX)
+        else:
+            fx, fx_enabled = softfx.settings()["enabled"], True
         dev_menus = []
         for mc, title in (("Audio/Sink", _("Salida de sonido")), ("Audio/Source", _("Entrada (micrófono)"))):
             nodes, default = pipewire.nodes(mc)
-            items = [MenuItem(n.description, callback=lambda mc=mc, n=n: pipewire.set_default_node(mc, n.id),
+            items = [MenuItem(n.description, callback=lambda mc=mc, n=n: self._choose(mc, n),
                               toggle="radio", checked=(n.id == default)) for n in nodes] \
                 or [MenuItem(_("(ninguna)"), enabled=False)]
             dev_menus.append(MenuItem(title, children=items))
@@ -225,7 +233,7 @@ class Keeper:
             MenuItem(_("Altavoces"), callback=lambda: self._output("Speakers"), toggle="radio",
                      checked=(out == "Speakers"), enabled=ok),
             MenuItem(_("Efectos activados"), callback=self._toggle_fx, toggle="checkmark", checked=fx,
-                     enabled=ok and c.has(OUTFX)),
+                     enabled=fx_enabled),
             MenuItem(separator=True),
             MenuItem(_("Salir (hasta el próximo inicio de sesión)"), callback=self.loop.quit),
         ]
@@ -243,8 +251,21 @@ class Keeper:
         config.save(cfg)
         self.card.set(OUTPUT_SELECT, mode)
 
+    def _choose(self, mc, node):
+        if mc == "Audio/Sink":
+            softfx.route_to(node, self.card.index if self.card and self.card.ok else None)
+        else:
+            pipewire.set_default_node(mc, node.id)
+
+    def _output_is_ae5(self):
+        cur = softfx.current_output()
+        return cur is None or (self.card is not None and self.card.ok and cur.card == self.card.index)
+
     def _toggle_fx(self):
-        self.card.set(OUTFX, not self.card.get(OUTFX, False))
+        if self._output_is_ae5():
+            self.card.set(OUTFX, not self.card.get(OUTFX, False))
+        else:   # con otra tarjeta, el mismo interruptor enciende o apaga los efectos por software
+            softfx.set_enabled(not softfx.settings()["enabled"], self.card.index if self.card and self.card.ok else None)
 
     def run(self):
         cfg = config.load()

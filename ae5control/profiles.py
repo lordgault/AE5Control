@@ -56,8 +56,14 @@ def capture(card):
     return {n: card.get(n) for n in PROFILE_CONTROLS if card.has(n)}
 
 
+SOFTFX_KEYS = ("bass", "voice", "clarity", "width", "leveler", "leveler_level", "eq_on", "eq")
+
+
 def save(card, name):
-    data = {"name": name, "version": 1, "controls": capture(card)}
+    from . import softfx
+    s = softfx.settings()
+    data = {"name": name, "version": 1, "controls": capture(card),
+            "softfx": {k: s[k] for k in SOFTFX_KEYS}}
     _file(name).write_text(json.dumps(data, indent=2, ensure_ascii=False))
 
 
@@ -68,6 +74,13 @@ def load(name):
 def apply(card, name):
     data = load(name)
     failed = [n for n, v in data.get("controls", {}).items() if v is not None and not card.set(n, v)]
+    if isinstance(data.get("softfx"), dict):   # perfiles de la v0.1 no lo tienen
+        from . import softfx
+        s = softfx.settings()
+        s.update({k: v for k, v in data["softfx"].items() if k in SOFTFX_KEYS})
+        softfx.save_settings(s)
+        if softfx.running_pid():
+            softfx.apply_live(s)
     return failed
 
 
