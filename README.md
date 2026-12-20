@@ -16,7 +16,7 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 
 | Página | Contenido |
 |---|---|
-| Inicio | Estado de la tarjeta (modelo del driver, firmware, canal «Front», ajustes de salida), volumen de salida y entrada, perfiles rápidos |
+| Inicio | Estado de la tarjeta (modelo del driver, firmware, salida principal «Front», ajustes de salida), volumen de salida y entrada, perfiles rápidos |
 | Salidas | Auriculares o altavoces, detección automática, ganancia de auriculares, filtro del DAC, canales y graves de los altavoces |
 | Efectos | Surround, Crystalizer, Dialog Plus, Smart Volume y X-Bass (los procesa el DSP de la tarjeta) |
 | Ecualizador | 10 bandas del DSP (−24 a +24 dB) y presets de fábrica |
@@ -38,8 +38,8 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 En una instalación nueva de Ubuntu, la AE-5 Plus a veces arranca mal o sin sonido por la toma trasera. El asistente revisa el sistema y propone, marcados, solo los arreglos que hacen falta. Todos se pueden deshacer desde Diagnóstico.
 
 1. **Forzar el modelo AE-5** (`/etc/modprobe.d/ae5-plus.conf` con `options snd-hda-intel model=ae5`). Sin él, la tarjeta a veces se identifica como Sound Blaster Z y faltan la ganancia de auriculares y el filtro. Pide la contraseña y hay que reiniciar.
-2. **Activar el canal «Front»**: si está silenciado, la toma trasera no suena.
-3. **Usar la salida «Línea de salida / Altavoz»** de PipeWire. Se elige a mano en Configuración → Sonido: las salidas «Auriculares / …» silencian «Front».
+2. **Activar la salida principal** (el driver la llama «Front», pero es la toma trasera de la tarjeta, no el panel frontal de la caja): si está silenciada, la toma trasera no suena.
+3. **Usar la salida «Línea de salida / Altavoz»** de PipeWire. Se elige a mano en Configuración → Sonido: las salidas «Auriculares / …» silencian esa salida principal («Front»).
 4. **Iniciar con el sistema**: el proceso en segundo plano (`ae5-control --keeper`) pone el icono de la bandeja, carga tus ajustes y vuelve a poner «Output Select» y la detección de auriculares cuando PipeWire los restablece.
 5. Ajustes recomendados, desmarcados: Mic Boost a 30 dB; Center, LFE y Surround a 90.
 
@@ -130,7 +130,7 @@ Control center for the **Creative Sound BlasterX AE-5 Plus** sound card on Linux
 
 ### First-run fixes
 
-On a fresh Ubuntu install the AE-5 Plus sometimes starts in the wrong mode or with no sound on the rear jack. The assistant checks the system and only proposes the fixes that are needed, all of them reversible from Diagnostics: force the AE-5 model (`options snd-hda-intel model=ae5` in `/etc/modprobe.d/ae5-plus.conf`, needs password and reboot), unmute the «Front» channel, use the PipeWire output «Line Out / Speaker» (the «Headphones» outputs mute «Front»), and start with the session to keep the output settings that PipeWire resets.
+On a fresh Ubuntu install the AE-5 Plus sometimes starts in the wrong mode or with no sound on the rear jack. The assistant checks the system and only proposes the fixes that are needed, all of them reversible from Diagnostics: force the AE-5 model (`options snd-hda-intel model=ae5` in `/etc/modprobe.d/ae5-plus.conf`, needs password and reboot), unmute the main output (the driver calls it «Front», but it is the card's rear jack, not the case's front panel), use the PipeWire output «Line Out / Speaker» (the «Headphones» outputs mute that main output), and start with the session to keep the output settings that PipeWire resets.
 
 ### Not supported (yet)
 
