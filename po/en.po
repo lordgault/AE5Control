@@ -1465,3 +1465,75 @@ msgid ""
 msgstr ""
 "\n"
 "Reboot the computer to finish."
+
+#: ae5control/card.py
+msgid "La salida óptica está activa (Salidas → Salida óptica): las tomas analógicas, como la de auriculares, no suenan."
+msgstr "The optical output is on (Outputs → Optical output): the analog jacks, such as the headphone jack, are silent."
+
+#: ae5control/spdif.py
+msgid "Apagada (tomas analógicas)"
+msgstr "Off (analog jacks)"
+
+#: ae5control/spdif.py
+msgid "Estéreo digital"
+msgstr "Digital stereo"
+
+#: ae5control/spdif.py
+msgid "Dolby Digital 5.1 (AC3)"
+msgstr "Dolby Digital 5.1 (AC3)"
+
+#: ae5control/spdif.py
+msgid "Modo desconocido: {m}"
+msgstr "Unknown mode: {m}"
+
+#: ae5control/spdif.py
+msgid "PipeWire no ofrece Dolby Digital en esta tarjeta. Hace falta el complemento a52 de ALSA (en Ubuntu, el paquete libasound2-plugins)."
+msgstr "PipeWire does not offer Dolby Digital on this card. It needs the ALSA a52 plugin (on Ubuntu, the libasound2-plugins package)."
+
+#: ae5control/spdif.py
+msgid "PipeWire no ofrece ese perfil en esta tarjeta."
+msgstr "PipeWire does not offer that profile on this card."
+
+#: ae5control/spdif.py
+msgid "wpctl no pudo cambiar el perfil."
+msgstr "wpctl could not change the profile."
+
+#: ae5control/spdif.py
+msgid "La salida óptica no está en «Estéreo digital»."
+msgstr "The optical output is not set to \"Digital stereo\"."
+
+#: ae5control/ui/pages.py
+msgid "Salida óptica (S/PDIF)"
+msgstr "Optical output (S/PDIF)"
+
+#: ae5control/ui/pages.py
+msgid "Para un receptor o una barra de sonido conectados por cable óptico. Mientras está activa, las tomas analógicas (auriculares y altavoces) no suenan. El Dolby Digital lo codifica el procesador del PC, no la tarjeta: el driver de Linux no tiene Dolby Digital Live ni DTS Connect."
+msgstr "For a receiver or soundbar connected with an optical cable. While it is on, the analog jacks (headphones and speakers) are silent. Dolby Digital is encoded by the computer's CPU, not by the card: the Linux driver has no Dolby Digital Live or DTS Connect."
+
+#: ae5control/ui/pages.py
+msgid "Paso directo de AC3 y DTS"
+msgstr "AC3 and DTS passthrough"
+
+#: ae5control/ui/pages.py
+msgid "Deja que el reproductor (VLC, Kodi, mpv) mande el sonido de la película tal cual al receptor. Solo en «Estéreo digital»; actívalo también en el reproductor."
+msgstr "Lets the player (VLC, Kodi, mpv) send the movie's audio to the receiver as is. Only in \"Digital stereo\"; turn it on in the player too."
+
+#: ae5control/ui/pages.py
+msgid "Dolby Digital no disponible: instala el paquete libasound2-plugins y reinicia la sesión."
+msgstr "Dolby Digital not available: install the libasound2-plugins package and log out and in."
+
+#: ae5control/ui/pages.py
+msgid "Salida óptica: {t}"
+msgstr "Optical output: {t}"
+
+#: ae5control/ui/pages.py
+msgid "No se pudo cambiar el paso directo: {e}"
+msgstr "Could not change passthrough: {e}"
+
+#: ae5control/ui/pages.py
+msgid "no encontrada"
+msgstr "not found"
+
+#: ae5control/ui/pages.py
+msgid "sin ruta"
+msgstr "no route"

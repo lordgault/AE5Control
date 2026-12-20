@@ -28,6 +28,9 @@ DEFAULTS = {
     "tray": True,                   # icono en la bandeja (lo pone el guardián)
     "startup_window": False,        # al iniciar sesión, abrir también la ventana
     "language": "auto",             # "auto" (el del sistema), "es" o "en"
+    "spdif_mode": "off",            # salida óptica: "off", "pcm" o "ac3" (lo manda el perfil de PipeWire)
+    "spdif_passthrough": False,     # paso directo de AC3 y DTS en «Estéreo digital»
+    "spdif_prev_profile": "",       # perfil analógico al que volver al apagar la salida óptica
 }
 
 

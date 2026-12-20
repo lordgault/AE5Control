@@ -23,7 +23,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-from . import config, pipewire, profiles, softfx, system
+from . import config, pipewire, profiles, softfx, spdif, system
 from .card import Card, OUTPUT_SELECT, AUTO_DETECT, MIC_BOOST
 from .i18n import _
 
@@ -168,6 +168,8 @@ class Keeper:
             if cfg.get("auto_detect", True) and self.card.has(AUTO_DETECT) and not self.card.get(AUTO_DETECT, True):
                 apply_outputs(self.card, cfg)
                 log(_("PipeWire había restablecido los ajustes: vueltos a poner."))
+            if self.tick % 5 == 0:
+                self.spdif_node = spdif.ensure(self.card.index, getattr(self, "spdif_node", None))
             if self.tick % 5 == 0 and softfx.ensure_running(self.card.index):
                 log(_("Efectos por software en marcha."))
                 if self.tray:

@@ -103,7 +103,7 @@ class LineoutRoute(Fix):
 
     def needed(self):
         pw = self.status.pw
-        return pw.ok and not pw.lineout_route
+        return pw.ok and not pw.digital and not pw.lineout_route
 
     def apply(self):
         for cmd in (["gnome-control-center", "sound"],):

@@ -31,6 +31,11 @@ class PwState:
         return any("lineout" in r.split(";")[0] for r in self.routes)
 
     @property
+    def digital(self):
+        """La salida óptica está activa (perfil iec958 elegido en el programa)."""
+        return "output:iec958" in self.profile
+
+    @property
     def headphones_route(self):
         return any("headphones" in r.split(";")[0] for r in self.routes)
 
@@ -51,7 +56,9 @@ def state(card_index):
         st.ok, st.device_id, st.sink_id, st.source_id = True, 48, 61, 62
         st.sink_name = "alsa_output.pci-0000_03_00.0.analog-stereo"
         st.source_name = "alsa_input.pci-0000_03_00.0.analog-stereo"
-        st.routes, st.profile, st.default_sink = ["analog-output-lineout;output-speaker"], "output:analog-stereo+input:analog-stereo", True
+        from . import spdif
+        st.routes, st.default_sink = ["analog-output-lineout;output-speaker"], True
+        st.profile = spdif.device(card_index)[2]
         return st
     code, out, err = system.run(["pw-dump"], timeout=10)
     if code != 0:

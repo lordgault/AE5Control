@@ -113,7 +113,10 @@ class Status:
             out.append(("aviso", _("No se encuentra el firmware ctefx (paquete linux-firmware).")))
         if not self.front_on:
             out.append(("error", _("La salida principal («Front» en el driver, que es la toma trasera) está silenciada: la tarjeta no suena.")))
-        if self.pw.ok and self.pw.headphones_route:
+        if self.pw.ok and self.pw.digital:
+            out.append(("aviso", _("La salida óptica está activa (Salidas → Salida óptica): las tomas analógicas, "
+                                   "como la de auriculares, no suenan.")))
+        if self.pw.ok and self.pw.headphones_route and not self.pw.digital:
             out.append(("error", _("En Configuración → Sonido está elegida una salida «Auriculares / …», que silencia la salida principal («Front»). "
                                    "Elige «Línea de salida / Altavoz – CA0132».")))
         if self.pw.ok and not self.pw.default_sink:

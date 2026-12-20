@@ -3,7 +3,7 @@
 
 from gi.repository import Adw, Gtk, Gio, GLib
 
-from .. import card as C, config, pipewire, profiles, fixes, system, i18n
+from .. import card as C, config, pipewire, profiles, fixes, system, i18n, spdif
 from ..i18n import _
 from .widgets import SwitchRow, ComboRow, ScaleRow, group, untested_tag
 
@@ -254,6 +254,71 @@ class Salidas(Page):
         self.bind(SwitchRow(self.card, "Full-Range Rear Speakers", _("Traseros de rango completo")), g)
         self.bind(SwitchRow(self.card, "Bass Redirection", _("Redirección de graves"), _("Envía los graves al subwoofer")), g)
         self.bind(ScaleRow(self.card, "Bass Redirection Crossover", _("Corte de graves"), _("Valor del driver (unidad sin comprobar)"), raw), g)
+
+        self._build_spdif()
+
+    # ----- salida óptica -----
+    def _build_spdif(self):
+        g = self.add(group(_("Salida óptica (S/PDIF)"),
+                           _("Para un receptor o una barra de sonido conectados por cable óptico. Mientras está activa, "
+                             "las tomas analógicas (auriculares y altavoces) no suenan. El Dolby Digital lo codifica el "
+                             "procesador del PC, no la tarjeta: el driver de Linux no tiene Dolby Digital Live ni DTS Connect."),
+                           untested=True))
+        self.spdif_modes = []
+        self.spdif_labels = spdif.mode_labels()
+        self.spdif_model = Gtk.StringList()
+        self.spdif_row = Adw.ComboRow(title=_("Modo"), model=self.spdif_model)
+        self.spdif_row.connect("notify::selected", self._spdif_changed)
+        g.add(self.spdif_row)
+        self.pass_row = Adw.SwitchRow(title=_("Paso directo de AC3 y DTS"),
+                                      subtitle=_("Deja que el reproductor (VLC, Kodi, mpv) mande el sonido de la película "
+                                                 "tal cual al receptor. Solo en «Estéreo digital»; actívalo también en el reproductor."))
+        self.pass_row.connect("notify::active", self._pass_changed)
+        g.add(self.pass_row)
+        self._spdif_updating = False
+        self._refresh_spdif()
+
+    def _refresh_spdif(self):
+        self._spdif_updating = True
+        try:
+            modes, cur = spdif.snapshot(self.card.index) if self.card.ok else (["off"], "off")
+            if modes != self.spdif_modes:
+                self.spdif_modes = modes
+                self.spdif_model.splice(0, self.spdif_model.get_n_items(), [self.spdif_labels[m] for m in modes])
+            if cur in modes:
+                self.spdif_row.set_selected(modes.index(cur))
+            missing = "ac3" not in modes
+            self.spdif_row.set_subtitle(_("Dolby Digital no disponible: instala el paquete libasound2-plugins y reinicia la sesión.")
+                                        if missing else "")
+            self.pass_row.set_active(bool(config.load().get("spdif_passthrough")))
+            self.pass_row.set_sensitive(cur == "pcm")
+        finally:
+            self._spdif_updating = False
+
+    def _spdif_changed(self, *_a):
+        if self._spdif_updating:
+            return
+        k = self.spdif_row.get_selected()
+        if not 0 <= k < len(self.spdif_modes):
+            return
+        mode = self.spdif_modes[k]
+        ok, text = spdif.set_mode(self.card.index, mode)
+        if ok and mode == "off":
+            from .. import keeper
+            GLib.timeout_add(800, lambda: (keeper.apply_outputs(self.card, config.load()), False)[1])
+        self.app.toast(_("Salida óptica: {t}").format(t=text) if ok else text)
+        GLib.timeout_add(900, lambda: (self._refresh_spdif(), self.app.refresh_status(), False)[2])
+
+    def _pass_changed(self, *_a):
+        if self._spdif_updating:
+            return
+        ok, text = spdif.set_passthrough(self.card.index, self.pass_row.get_active())
+        if not ok:
+            self.app.toast(_("No se pudo cambiar el paso directo: {e}").format(e=text or "?"))
+
+    def refresh(self):
+        super().refresh()
+        self._refresh_spdif()
 
 
 class Efectos(Page):

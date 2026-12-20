@@ -20,6 +20,7 @@ Architecture: all
 Installed-Size: $SIZE
 Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libasound2t64 | libasound2, wireplumber, pipewire-bin, pkexec | policykit-1
 Recommends: gnome-control-center
+Suggests: libasound2-plugins
 Maintainer: Patrick <lordgault@users.noreply.github.com>
 Homepage: https://github.com/lordgault/AE5Control
 Description: Centro de control de la Sound BlasterX AE-5 Plus
