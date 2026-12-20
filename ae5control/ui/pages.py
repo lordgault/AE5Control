@@ -248,7 +248,7 @@ class Salidas(Page):
         self.bind(ComboRow(self.card, C.HP_GAIN, _("Ganancia de auriculares"), _("Elige según la impedancia de tus auriculares"), GAIN_LABELS), g)
         self.bind(ComboRow(self.card, C.SOUND_FILTER, _("Filtro de sonido del DAC"), _("Filtro de interpolación del convertidor"), FILTER_LABELS), g)
 
-        g = self.add(group(_("Altavoces"), _("Se usa al elegir «Altavoces». Para 5.1, PipeWire debe tener el perfil de 5.1."), untested=True))
+        g = self.add(group(_("Altavoces"), _("Se usa al elegir «Altavoces». Para 5.1, PipeWire debe tener el perfil de 5.1.")))
         self.bind(ComboRow(self.card, "Surround Channel Config", _("Canales")), g)
         self.bind(SwitchRow(self.card, "Full-Range Front Speakers", _("Delanteros de rango completo"), _("Desactívalo si no reproducen graves")), g)
         self.bind(SwitchRow(self.card, "Full-Range Rear Speakers", _("Traseros de rango completo")), g)
@@ -273,7 +273,7 @@ class Efectos(Page):
         g = self.add(group(_("Procesado de efectos")))
         self.bind(SwitchRow(self.card, "Enable OutFX Playback Switch", _("Efectos activados"), _("Interruptor general de los efectos de salida")), g)
         for key, title, desc in self.FX:
-            g = self.add(group(title, desc, untested=True))
+            g = self.add(group(title, desc))
             self.bind(SwitchRow(self.card, f"FX: {key} Playback Switch", _("Activado")), g)
             self.bind(ScaleRow(self.card, f"FX: {key} Playback Volume", _("Intensidad"), fmt=raw), g)
             if key == "Smart Volume":
@@ -291,7 +291,7 @@ class Ecualizador(Page):
     FREQS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
 
     def build(self):
-        g = self.add(group(_("Ecualizador"), untested=True))
+        g = self.add(group(_("Ecualizador")))
         self.bind(SwitchRow(self.card, "FX: Equalizer Playback Switch", _("Activado")), g)
         self.preset = self.bind(ComboRow(self.card, "FX: Equalizer Preset Switch", _("Preset de fábrica"),
                                          on_change=lambda *_a: GLib.timeout_add(150, self._refresh_bands)), g)
@@ -744,7 +744,7 @@ class EfectosSoftware(Page):
         self.on_row.connect("notify::active", self._on_changed)
         g.add(self.on_row)
 
-        g = self.add(group(_("Efectos"), untested=True))
+        g = self.add(group(_("Efectos")))
         self.scales = {}
         for key, title, sub, lo, hi, fmt in (
                 ("bass", _("Graves"), _("Realce por debajo de 100 Hz (parecido a X-Bass)"), 0, 12, "db"),
@@ -759,7 +759,7 @@ class EfectosSoftware(Page):
         self.scales["leveler_level"] = self._scale_row(g, _("Nivel del volumen igualado"), "", 0, 100, "pct",
                                                        "leveler_level")
 
-        g = self.add(group(_("Ecualizador"), _("10 bandas, de −12 a +12 dB."), untested=True))
+        g = self.add(group(_("Ecualizador"), _("10 bandas, de −12 a +12 dB.")))
         self.eq_row = Adw.SwitchRow(title=_("Activado"))
         self.eq_row.connect("notify::active", self._eq_on_changed)
         flat = Gtk.Button(label=_("Poner a 0 dB"), valign=Gtk.Align.CENTER)
