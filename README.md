@@ -10,7 +10,7 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 
 > ⚠️ **Hecho con IA.** El código, el icono y la documentación de AE-5 Control los ha escrito Claude, una IA de Anthropic, siguiendo las indicaciones de Patrick, autor del proyecto, que lo ha dirigido y probado en su PC. Revísalo antes de usarlo, como con cualquier programa.
 
-> 🧪 **Versión beta (0.8).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares USB Razer Barracuda X. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, y que la salida óptica se activa y se apaga sin dejar mudos los auriculares. **Sin probar todavía:** la salida óptica con un receptor (ver más abajo), los efectos de voz del micrófono (marcados «sin probar» en el programa), los altavoces y el paquete Flatpak instalado. El ecualizador no se ha probado banda a banda.
+> 🧪 **Versión beta (0.8.1).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares USB Razer Barracuda X. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, y que la salida óptica se activa y se apaga sin dejar mudos los auriculares. **Sin probar todavía:** la salida óptica con un receptor (ver más abajo), los efectos de voz del micrófono (marcados «sin probar» en el programa), los altavoces y el paquete Flatpak instalado. El ecualizador no se ha probado banda a banda.
 
 ## Qué hace
 
@@ -24,15 +24,16 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 | Micrófono | Fuente, ganancia (Mic Boost), «What U Hear» y efectos de voz |
 | Perfiles | Guardar, activar, exportar e importar perfiles; inicio con la sesión; idioma del programa |
 | Otras tarjetas | Controles de cualquier otra tarjeta de sonido del equipo (interruptores, volúmenes y listas) |
-| Diagnóstico | Estado detallado, informe para copiar y cambios hechos por el programa, con «Deshacer» |
+| Diagnóstico | Estado detallado, informe para copiar, cambios hechos por el programa, con «Deshacer», y aviso de los programas que usan la AE-5 por ALSA saltándose PipeWire |
 | Primer arranque | Asistente que revisa el sistema y propone los arreglos |
 
-- **Elegir tarjeta:** el botón de arriba a la izquierda despliega las salidas y entradas de sonido y deja elegir por separado cuál se usa para el sonido y cuál para el micrófono. Si eliges otra tarjeta con los efectos por software activados, el sonido pasa por ellos; el reproductor no se detiene al cambiar.
+- **Elegir tarjeta:** el botón de arriba, junto a la barra lateral, despliega las salidas y entradas de sonido y deja elegir por separado cuál se usa para el sonido y cuál para el micrófono. Si eliges otra tarjeta con los efectos por software activados, el sonido pasa por ellos; el reproductor no se detiene al cambiar.
 - **Efectos por software:** se hacen con filtros de PipeWire (`filter-chain`), así que gastan algo de CPU. Se parecen a los de la AE-5, pero no son los algoritmos de Creative. Cada tarjeta tiene su perfil «Plano» y los que guardes; el que está en uso sale en rojo.
 - **Idiomas:** español e inglés. Por defecto, el del sistema; se cambia en Perfiles → Programa.
 - **Bandeja del sistema:** con «Iniciar con el sistema» activado, al iniciar sesión aparece un icono con: Abrir AE-5 Control, Salida de sonido, Entrada (micrófono), Perfiles, Auriculares/Altavoces, Efectos activados y Salir. En GNOME el icono lo muestra la extensión «Ubuntu AppIndicators», que Ubuntu trae activada.
 - **Al iniciar sesión** carga lo que elijas: nada, lo último que dejaste o un perfil, y muestra solo el icono o también la ventana.
 - La ventana recuerda su tamaño.
+- **OBS Studio y otros programas:** usa en ellos la AE-5 por PulseAudio o PipeWire, no por ALSA. Una fuente «Dispositivo de captura de audio (ALSA)» de OBS sobre la AE-5 se pelea con PipeWire por la tarjeta y puede hacer que OBS se cuelgue al cerrar; Diagnóstico → «Otros programas» lo avisa. En OBS, cámbiala por «Captura de entrada de audio (PulseAudio)».
 
 ### Salida óptica: Dolby Digital y DTS (sin probar con receptor)
 
@@ -75,7 +76,7 @@ Descarga el paquete de la [última versión](https://github.com/lordgault/AE5Con
 ### .deb (Ubuntu, Debian y derivadas)
 
 ```
-sudo apt install ./ae5-control_0.8.0-beta_all.deb
+sudo apt install ./ae5-control_0.8.1-beta_all.deb
 ```
 
 Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarlo: `sudo apt remove ae5-control`. Si actualizas desde la 0.1 y el guardián sigue en marcha, ciérralo antes con `pkill -f "ae5-control --keeper"` o reinicia la sesión.
@@ -83,8 +84,8 @@ Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarl
 ### AppImage
 
 ```
-chmod +x AE-5_Control-0.8.0-beta-x86_64.AppImage
-./AE-5_Control-0.8.0-beta-x86_64.AppImage
+chmod +x AE-5_Control-0.8.1-beta-x86_64.AppImage
+./AE-5_Control-0.8.1-beta-x86_64.AppImage
 ```
 
 Es una AppImage ligera: usa el Python 3, GTK 4 y libadwaita del sistema, que tienen que estar instalados (en Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
@@ -95,7 +96,7 @@ GitHub lo construye y lo añade a cada versión unos minutos después de publica
 
 ```
 flatpak install --user flathub org.gnome.Platform//51
-flatpak install --user ./AE-5_Control-0.8.0-beta-x86_64.flatpak
+flatpak install --user ./AE-5_Control-0.8.1-beta-x86_64.flatpak
 ```
 
 Dentro de Flatpak, los arreglos que piden contraseña se lanzan en el sistema con `flatpak-spawn --host`.
@@ -107,8 +108,8 @@ Python 3.10 o posterior, PyGObject, GTK 4, libadwaita 1.5 o posterior, alsa-lib,
 ## Construir
 
 ```
-sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.0~beta_all.deb
-sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.0-beta-x86_64.AppImage
+sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.1~beta_all.deb
+sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.1-beta-x86_64.AppImage
 flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.lordgault.AE5Control.yml
 ```
 
@@ -143,17 +144,18 @@ Control center for the **Creative Sound BlasterX AE-5 Plus** sound card on Linux
 
 > ⚠️ **Made with AI.** The code, icon and documentation of AE-5 Control were written by Claude, an AI by Anthropic, following the directions of Patrick, the project's author, who guided it and tested it on his PC. Review it before use, as with any program.
 
-> 🧪 **Beta version (0.8).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and Razer Barracuda X USB headphones. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, and turning the optical output on and off without leaving the headphones silent. **Not tested yet:** the optical output with a receiver (see below), the microphone voice effects (marked "not tested" in the app), speakers and the installed Flatpak. The equalizer has not been tested band by band.
+> 🧪 **Beta version (0.8.1).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and Razer Barracuda X USB headphones. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, and turning the optical output on and off without leaving the headphones silent. **Not tested yet:** the optical output with a receiver (see below), the microphone voice effects (marked "not tested" in the app), speakers and the installed Flatpak. The equalizer has not been tested band by band.
 
 The interface is in **English and Spanish** (system language by default; change it in Profiles → Program).
 
 ### What it does
 
-- **Pages:** Home (card status, volume, quick profiles), Outputs (headphones or speakers, auto-detect, headphone gain, DAC filter, speaker channels), Effects (Surround, Crystalizer, Dialog Plus, Smart Volume, X-Bass, processed by the card's DSP), Equalizer (10 DSP bands, −24 to +24 dB, factory presets), Software effects (for other cards: bass, voices, clarity, stereo width, volume leveling and a 10-band equalizer, made with PipeWire filters; similar to the AE-5's but not Creative's algorithms, and they use some CPU), Microphone, Profiles, Other cards (controls of any other sound card), Diagnostics (report and undo of every change) and a first-run assistant.
-- **Device choice:** the top-left button lets you pick the output and the input device separately. With software effects on, choosing another card sends the sound through them; the player does not stop when you switch.
+- **Pages:** Home (card status, volume, quick profiles), Outputs (headphones or speakers, auto-detect, headphone gain, DAC filter, speaker channels), Effects (Surround, Crystalizer, Dialog Plus, Smart Volume, X-Bass, processed by the card's DSP), Equalizer (10 DSP bands, −24 to +24 dB, factory presets), Software effects (for other cards: bass, voices, clarity, stereo width, volume leveling and a 10-band equalizer, made with PipeWire filters; similar to the AE-5's but not Creative's algorithms, and they use some CPU), Microphone, Profiles, Other cards (controls of any other sound card), Diagnostics (report, undo of every change, and a warning about programs that use the AE-5 through ALSA bypassing PipeWire) and a first-run assistant.
+- **Device choice:** the top button, next to the sidebar, lets you pick the output and the input device separately. With software effects on, choosing another card sends the sound through them; the player does not stop when you switch.
 - **Profiles per card:** each card has a "Flat" profile plus the ones you save; the one in use is shown in red. Home lists quick profiles for the AE-5 and for each card.
 - **System tray:** with "Start with the system" on, a tray icon appears at login with the same device menus, profiles, headphones/speakers and effects switch. On GNOME it needs the «Ubuntu AppIndicators» extension, enabled by default on Ubuntu.
 - **At login** it loads nothing, your last settings, or a profile, as you choose, and shows only the tray icon or the window too.
+- **OBS Studio and other programs:** use the AE-5 in them through PulseAudio or PipeWire, not ALSA. An OBS "Audio Capture Device (ALSA)" source on the AE-5 fights PipeWire for the card and can make OBS hang when closing; Diagnostics → "Other programs" warns about it. In OBS, replace it with "Audio Input Capture (PulseAudio)".
 
 ### Optical output: Dolby Digital and DTS (not tested with a receiver)
 
@@ -181,9 +183,9 @@ On a fresh Ubuntu install the AE-5 Plus sometimes starts in the wrong mode or wi
 
 Download a package from the [latest release](https://github.com/lordgault/AE5Control/releases/latest).
 
-- **.deb:** `sudo apt install ./ae5-control_0.8.0-beta_all.deb` — remove with `sudo apt remove ae5-control`.
-- **AppImage:** `chmod +x AE-5_Control-0.8.0-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
-- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.0-beta-x86_64.flatpak`.
+- **.deb:** `sudo apt install ./ae5-control_0.8.1-beta_all.deb` — remove with `sudo apt remove ae5-control`.
+- **AppImage:** `chmod +x AE-5_Control-0.8.1-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
+- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.1-beta-x86_64.flatpak`.
 
 Requirements: Python 3.10+, PyGObject, GTK 4, libadwaita 1.5+, alsa-lib, PipeWire and WirePlumber.
 
