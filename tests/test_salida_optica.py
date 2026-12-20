@@ -9,7 +9,7 @@ TMP = tempfile.mkdtemp()
 os.environ.update(AE5_SIMULAR="1", XDG_CONFIG_HOME=os.path.join(TMP, "cfg"), HOME=os.path.join(TMP, "home"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from ae5control import config, spdif  # noqa: E402
+from ae5control import card as C, config, spdif  # noqa: E402
 
 
 class SalidaOptica(unittest.TestCase):
@@ -25,8 +25,11 @@ class SalidaOptica(unittest.TestCase):
 
     def test_ac3_y_vuelta(self):
         spdif._sim["profile"] = 2      # venía de 5.1 analógico: hay que volver a él
-        ok, _t = spdif.set_mode(0, "ac3")
+        card = C.Card()
+        card.set(spdif.SPDIF_SWITCH, False)
+        ok, _t = spdif.set_mode(0, "ac3", card)
         self.assertTrue(ok)
+        self.assertTrue(card.get(spdif.SPDIF_SWITCH))
         self.assertEqual(spdif.current_mode(0), "ac3")
         _d, _p, cur = spdif.device(0)
         self.assertEqual(cur, "output:iec958-ac3-surround-51+input:analog-stereo")   # conserva el micro

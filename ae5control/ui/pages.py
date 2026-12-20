@@ -302,7 +302,7 @@ class Salidas(Page):
         if not 0 <= k < len(self.spdif_modes):
             return
         mode = self.spdif_modes[k]
-        ok, text = spdif.set_mode(self.card.index, mode)
+        ok, text = spdif.set_mode(self.card.index, mode, self.card)
         if ok and mode == "off":
             from .. import keeper
             GLib.timeout_add(800, lambda: (keeper.apply_outputs(self.card, config.load()), False)[1])

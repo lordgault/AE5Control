@@ -312,6 +312,7 @@ class FakeMixer:
             "Full-Range Front Speakers": (B, 1, True),
             "Full-Range Rear Speakers": (B, 1, False),
             "HP/Speaker Auto Detect Playback Switch": (B, 1, True),
+            "IEC958 Playback Switch": (B, 1, False),
             "Input Source": (E, 1, "Microphone", ["Microphone", "Line In", "Front Microphone"]),
             "Output Select": (E, 1, "Headphone", ["Speakers", "Headphone"]),
         }

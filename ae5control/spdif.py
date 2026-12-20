@@ -25,6 +25,7 @@ from .i18n import _
 
 MODES = ("off", "pcm", "ac3")
 OUTPUT_KEY = {"pcm": "iec958-stereo", "ac3": "iec958-ac3-surround-51"}
+SPDIF_SWITCH = "IEC958 Playback Switch"       # en el equipo de Patrick estaba apagado (diagnostico/ac3_dts_1.txt)
 PASSTHROUGH_CODECS = ("PCM", "AC3", "DTS")   # por S/PDIF no caben E-AC3, TrueHD ni DTS-HD
 
 
@@ -142,8 +143,9 @@ def _set_profile(dev_id, prof):
     return code == 0
 
 
-def set_mode(card_index, mode):
-    """Cambia el perfil de PipeWire de la tarjeta. Devuelve (ok, texto)."""
+def set_mode(card_index, mode, card=None):
+    """Cambia el perfil de PipeWire de la tarjeta y, si se pasa `card`,
+    enciende el interruptor IEC958 del driver. Devuelve (ok, texto)."""
     if mode not in MODES:
         return False, _("Modo desconocido: {m}").format(m=mode)
     dev_id, profs, cur = device(card_index)
@@ -165,6 +167,8 @@ def set_mode(card_index, mode):
         return False, _("PipeWire no ofrece ese perfil en esta tarjeta.")
     if target.name != cur and not _set_profile(dev_id, target):
         return False, _("wpctl no pudo cambiar el perfil.")
+    if card is not None and mode != "off" and card.has(SPDIF_SWITCH):
+        card.set(SPDIF_SWITCH, True)
     cfg["spdif_mode"] = mode
     config.save(cfg)
     if mode == "pcm" and cfg.get("spdif_passthrough"):
