@@ -148,6 +148,7 @@ class Keeper:
         self.last_snapshot = None
         self.tick = 0
         self.tray = None
+        self.first_start = True     # la ventana se abre solo en el primer arranque, no al volver la tarjeta
         self.loop = GLib.MainLoop()
 
     # ----- tarjeta -----
@@ -187,6 +188,9 @@ class Keeper:
         if cfg.get("keeper_mic_boost"):
             self.card.set(MIC_BOOST, cfg["keeper_mic_boost"])
         log(_("Inicio: ajustes de salida aplicados; opciones de sonido: ") + load_startup(self.card, cfg) + ".")
+        if cfg.get("startup_window") and self.first_start:
+            open_window()
+        self.first_start = False
         self.last_snapshot = profiles.capture(self.card)
         if self.tray:
             self.tray.refresh_menu()

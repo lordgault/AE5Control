@@ -136,6 +136,38 @@ def set_default(node_id):
     return code == 0
 
 
+def short_description(desc):
+    """Acorta el nombre que da PipeWire a una tarjeta.
+
+    Las tarjetas PCI salen con el nombre del chip, la lista de modelos que lo
+    usan entre corchetes y, a veces, el códec entre paréntesis con el modelo
+    exacto entre corchetes, p. ej. «CA0132 Sound Core3D [Sound Blaster Recon3D
+    / Z-Series / Sound BlasterX AE-5 Plus] (CA0132 Sound Core3D - CA0113
+    [ Sound BlasterX AE-5 Plus]) Estéreo analógico». Queda el modelo exacto
+    (o, si no lo hay, la lista de los corchetes) y lo que va al final:
+    «Sound BlasterX AE-5 Plus Estéreo analógico». Los nombres sin corchetes
+    (USB, HDMI) no se tocan.
+    """
+    m = re.match(r"^[^\[]*\[([^\]]+)\]\s*(.*)$", desc)
+    if not m:
+        return desc
+    name = m.group(1).strip()
+    rest = m.group(2).strip()
+    if rest.startswith("("):     # paréntesis con el códec, que puede llevar corchetes dentro
+        depth, end = 0, len(rest)
+        for i, ch in enumerate(rest):
+            depth += ch == "("
+            depth -= ch == ")"
+            if depth == 0:
+                end = i + 1
+                break
+        exact = re.search(r"\[\s*([^\]]+?)\s*\]", rest[:end])
+        if exact:
+            name = exact.group(1)
+        rest = rest[end:].strip()
+    return f"{name} {rest}".strip() if name else desc
+
+
 class Node:
     def __init__(self, nid, name, description, card=None):
         self.id = nid
@@ -146,12 +178,14 @@ class Node:
 
 _SIM_NODES = {
     "Audio/Sink": [
-        Node(61, "alsa_output.pci-0000_03_00.0.analog-stereo", "CA0132 Sound Core3D (AE-5 Plus) Estéreo analógico", 0),
+        Node(61, "alsa_output.pci-0000_03_00.0.analog-stereo", short_description(
+            "CA0132 Sound Core3D [Sound Blaster Recon3D / Z-Series / Sound BlasterX AE-5 Plus] "
+            "(CA0132 Sound Core3D - CA0113 [ Sound BlasterX AE-5 Plus]) Estéreo analógico"), 0),
         Node(47, "alsa_output.usb-Razer_Barracuda_X_2.4.analog-stereo", "Razer Barracuda X 2.4 Estéreo analógico", 4),
         Node(45, "alsa_output.pci-0000_08_00.1.hdmi-stereo", "AD104 High Definition Audio Controller Estéreo digital (HDMI)", 1),
     ],
     "Audio/Source": [
-        Node(62, "alsa_input.pci-0000_03_00.0.analog-stereo", "CA0132 Sound Core3D (AE-5 Plus) Estéreo analógico", 0),
+        Node(62, "alsa_input.pci-0000_03_00.0.analog-stereo", "Sound BlasterX AE-5 Plus Estéreo analógico", 0),
         Node(46, "alsa_input.usb-Razer_Barracuda_X_2.4.mono-fallback", "Razer Barracuda X 2.4 Mono", 4),
         Node(34, "alsa_input.usb-Elgato_Game_Capture_HD60_X.analog-stereo", "Game Capture HD60 X Estéreo analógico", 3),
     ],
@@ -192,7 +226,8 @@ def nodes(media_class):
         if card is None:
             card = dev_card.get(props.get("device.id"))
         n = Node(o.get("id"), props.get("node.name", ""),
-                 props.get("node.description") or props.get("node.nick") or props.get("node.name", "?"), card)
+                 short_description(props.get("node.description") or props.get("node.nick")
+                                   or props.get("node.name", "?")), card)
         result.append(n)
         if n.name == default_name:
             default_id = n.id

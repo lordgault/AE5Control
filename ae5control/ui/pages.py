@@ -388,6 +388,11 @@ class Perfiles(Page):
         self.tray_row.connect("notify::active", self._tray_changed)
         g.add(self.tray_row)
         self.startup_model = Gtk.StringList()
+        self.window_row = Adw.ComboRow(title=_("Al iniciar sesión, mostrar"),
+                                       model=Gtk.StringList.new([_("Solo el icono en la bandeja"),
+                                                                 _("La ventana del programa")]))
+        self.window_row.connect("notify::selected", self._window_changed)
+        g.add(self.window_row)
         self.startup_row = Adw.ComboRow(title=_("Al iniciar sesión, cargar"), model=self.startup_model)
         self.startup_row.connect("notify::selected", self._startup_changed)
         g.add(self.startup_row)
@@ -399,7 +404,7 @@ class Perfiles(Page):
         self.lang_values = ["auto"] + list(i18n.LANGS)
         labels = [_("Automático")] + list(i18n.LANGS.values())
         self.lang_row = Adw.ComboRow(title=_("Idioma de la interfaz"),
-                                     subtitle=_("«Automático» sigue el idioma del sistema. Se aplica al volver a abrir el programa"),
+                                     subtitle=_("Se aplica al volver a abrir el programa"),
                                      model=Gtk.StringList.new(labels))
         cur = config.load().get("language", "auto")
         self.lang_row.set_selected(self.lang_values.index(cur) if cur in self.lang_values else 0)
@@ -440,6 +445,13 @@ class Perfiles(Page):
         if system.KEEPER_AUTOSTART.exists():
             self._restart_keeper()
 
+    def _window_changed(self, *_a):
+        if self._st_upd:
+            return
+        cfg = config.load()
+        cfg["startup_window"] = self.window_row.get_selected() == 1
+        config.save(cfg)
+
     def _startup_changed(self, *_a):
         if self._st_upd:
             return
@@ -455,13 +467,14 @@ class Perfiles(Page):
         on = system.KEEPER_AUTOSTART.exists()
         self.autostart.set_active(on)
         self.tray_row.set_active(bool(cfg.get("tray", True)))
-        self.tray_row.set_sensitive(on)
-        self.startup_row.set_sensitive(on)
+        self.window_row.set_selected(1 if cfg.get("startup_window") else 0)
         self.startup_values = ["none", "last"] + [f"profile:{n}" for n in profiles.list_profiles()]
         labels = [_("No cambiar nada"), _("Lo último que dejé")] + [_("Perfil «{name}»").format(name=n) for n in profiles.list_profiles()]
         self.startup_model.splice(0, self.startup_model.get_n_items(), labels)
         cur = cfg.get("startup_load", "last")
         self.startup_row.set_selected(self.startup_values.index(cur) if cur in self.startup_values else 1)
+        for row in (self.tray_row, self.window_row, self.startup_row):   # después de splice, que la reactiva
+            row.set_sensitive(on)
         self._st_upd = False
 
     def _save(self, *_a):

@@ -7,6 +7,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from ae5control.tray import MenuItem, Tray  # noqa: E402
+from ae5control.pipewire import short_description  # noqa: E402
 
 
 class Bandeja(unittest.TestCase):
@@ -27,6 +28,15 @@ class Bandeja(unittest.TestCase):
             self.assertEqual(antes[label], despues[label], label)
         self.assertNotIn(despues["Elgato"], antes.values())
         self.assertEqual(len(set(t.items)), len(t.items))
+
+
+    def test_nombre_corto_tarjeta(self):
+        ae5 = ("CA0132 Sound Core3D [Sound Blaster Recon3D / Z-Series / Sound BlasterX AE-5 Plus] "
+               "(CA0132 Sound Core3D - CA0113 [ Sound BlasterX AE-5 Plus]) Estéreo analógico")
+        self.assertEqual(short_description(ae5), "Sound BlasterX AE-5 Plus Estéreo analógico")
+        for d in ("Razer Barracuda X 2.4 Estéreo analógico",
+                  "AD104 High Definition Audio Controller Digital Stereo (HDMI 2)"):
+            self.assertEqual(short_description(d), d)
 
 
 if __name__ == "__main__":

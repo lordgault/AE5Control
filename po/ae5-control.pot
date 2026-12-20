@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AE-5 Control\n"
 "Report-Msgid-Bugs-To: https://github.com/lordgault/AE5Control/issues\n"
-"POT-Creation-Date: 2026-12-20 09:18+0000\n"
+"POT-Creation-Date: 2026-12-20 09:41+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -107,7 +107,7 @@ msgstr ""
 msgid "Firmware: {f}"
 msgstr ""
 
-#: ae5control/card.py:136 ae5control/ui/pages.py:577
+#: ae5control/card.py:136 ae5control/ui/pages.py:590
 msgid "no encontrado"
 msgstr ""
 
@@ -302,62 +302,62 @@ msgstr ""
 msgid "lo último que se dejó"
 msgstr ""
 
-#: ae5control/keeper.py:169
+#: ae5control/keeper.py:170
 msgid "PipeWire había restablecido los ajustes: vueltos a poner."
 msgstr ""
 
-#: ae5control/keeper.py:189
+#: ae5control/keeper.py:190
 msgid "Inicio: ajustes de salida aplicados; opciones de sonido: "
 msgstr ""
 
-#: ae5control/keeper.py:203
+#: ae5control/keeper.py:207
 msgid "(no hay perfiles)"
 msgstr ""
 
-#: ae5control/keeper.py:207 ae5control/ui/app.py:184
+#: ae5control/keeper.py:211 ae5control/ui/app.py:184
 msgid "Salida de sonido"
 msgstr ""
 
-#: ae5control/keeper.py:207 ae5control/ui/app.py:184
+#: ae5control/keeper.py:211 ae5control/ui/app.py:184
 msgid "Entrada (micrófono)"
 msgstr ""
 
-#: ae5control/keeper.py:211
+#: ae5control/keeper.py:215
 msgid "(ninguna)"
 msgstr ""
 
-#: ae5control/keeper.py:214
+#: ae5control/keeper.py:218
 msgid "Abrir AE-5 Control"
 msgstr ""
 
-#: ae5control/keeper.py:218 ae5control/ui/pages.py:358
+#: ae5control/keeper.py:222 ae5control/ui/pages.py:358
 msgid "Perfiles"
 msgstr ""
 
-#: ae5control/keeper.py:219 ae5control/ui/app.py:221 ae5control/ui/pages.py:14
+#: ae5control/keeper.py:223 ae5control/ui/app.py:221 ae5control/ui/pages.py:14
 #: ae5control/ui/pages.py:229
 msgid "Auriculares"
 msgstr ""
 
-#: ae5control/keeper.py:221 ae5control/ui/app.py:221 ae5control/ui/pages.py:14
+#: ae5control/keeper.py:225 ae5control/ui/app.py:221 ae5control/ui/pages.py:14
 #: ae5control/ui/pages.py:233
 msgid "Altavoces"
 msgstr ""
 
-#: ae5control/keeper.py:223 ae5control/ui/pages.py:256
+#: ae5control/keeper.py:227 ae5control/ui/pages.py:256
 msgid "Efectos activados"
 msgstr ""
 
-#: ae5control/keeper.py:226
+#: ae5control/keeper.py:230
 msgid "Salir (hasta el próximo inicio de sesión)"
 msgstr ""
 
-#: ae5control/keeper.py:234
+#: ae5control/keeper.py:238
 #, python-brace-format
 msgid "Perfil «{name}» aplicado desde la bandeja."
 msgstr ""
 
-#: ae5control/keeper.py:262
+#: ae5control/keeper.py:266
 msgid "Ya hay un guardián en marcha."
 msgstr ""
 
@@ -956,227 +956,237 @@ msgid "En Ubuntu lo muestra la extensión «Ubuntu AppIndicators»"
 msgstr ""
 
 #: ae5control/ui/pages.py:391
+msgid "Al iniciar sesión, mostrar"
+msgstr ""
+
+#: ae5control/ui/pages.py:392
+msgid "Solo el icono en la bandeja"
+msgstr ""
+
+#: ae5control/ui/pages.py:393
+msgid "La ventana del programa"
+msgstr ""
+
+#: ae5control/ui/pages.py:396
 msgid "Al iniciar sesión, cargar"
 msgstr ""
 
-#: ae5control/ui/pages.py:398
+#: ae5control/ui/pages.py:403
 msgid "Programa"
 msgstr ""
 
-#: ae5control/ui/pages.py:400
+#: ae5control/ui/pages.py:405
 msgid "Automático"
 msgstr ""
 
-#: ae5control/ui/pages.py:401
+#: ae5control/ui/pages.py:406
 msgid "Idioma de la interfaz"
 msgstr ""
 
-#: ae5control/ui/pages.py:402
-msgid ""
-"«Automático» sigue el idioma del sistema. Se aplica al volver a abrir el "
-"programa"
+#: ae5control/ui/pages.py:407
+msgid "Se aplica al volver a abrir el programa"
 msgstr ""
 
-#: ae5control/ui/pages.py:418
+#: ae5control/ui/pages.py:423
 msgid "Idioma guardado. Cierra y vuelve a abrir AE-5 Control para verlo."
 msgstr ""
 
-#: ae5control/ui/pages.py:461
+#: ae5control/ui/pages.py:472
 msgid "No cambiar nada"
 msgstr ""
 
-#: ae5control/ui/pages.py:461
+#: ae5control/ui/pages.py:472
 msgid "Lo último que dejé"
 msgstr ""
 
-#: ae5control/ui/pages.py:461
+#: ae5control/ui/pages.py:472
 #, python-brace-format
 msgid "Perfil «{name}»"
 msgstr ""
 
-#: ae5control/ui/pages.py:470
+#: ae5control/ui/pages.py:483
 msgid "Escribe un nombre para el perfil."
 msgstr ""
 
-#: ae5control/ui/pages.py:477
+#: ae5control/ui/pages.py:490
 #, python-brace-format
 msgid "Perfil «{name}» guardado."
 msgstr ""
 
-#: ae5control/ui/pages.py:481
+#: ae5control/ui/pages.py:494
 msgid "Importar perfil"
 msgstr ""
 
-#: ae5control/ui/pages.py:492
+#: ae5control/ui/pages.py:505
 #, python-brace-format
 msgid "Perfil «{name}» importado."
 msgstr ""
 
-#: ae5control/ui/pages.py:494
+#: ae5control/ui/pages.py:507
 #, python-brace-format
 msgid "No se pudo importar: {e}"
 msgstr ""
 
-#: ae5control/ui/pages.py:498
+#: ae5control/ui/pages.py:511
 msgid "Exportar perfil"
 msgstr ""
 
-#: ae5control/ui/pages.py:507
+#: ae5control/ui/pages.py:520
 msgid "Perfil exportado."
 msgstr ""
 
-#: ae5control/ui/pages.py:512
+#: ae5control/ui/pages.py:525
 #, python-brace-format
 msgid "Perfil «{name}» borrado."
 msgstr ""
 
-#: ae5control/ui/pages.py:522
+#: ae5control/ui/pages.py:535
 msgid "Activo"
 msgstr ""
 
-#: ae5control/ui/pages.py:523
+#: ae5control/ui/pages.py:536
 msgid "Activar"
 msgstr ""
 
-#: ae5control/ui/pages.py:524
+#: ae5control/ui/pages.py:537
 msgid "Guardar aquí"
 msgstr ""
 
-#: ae5control/ui/pages.py:525
+#: ae5control/ui/pages.py:538
 msgid "Exportar…"
 msgstr ""
 
-#: ae5control/ui/pages.py:526
+#: ae5control/ui/pages.py:539
 msgid "Borrar"
 msgstr ""
 
-#: ae5control/ui/pages.py:537
+#: ae5control/ui/pages.py:550
 #, python-brace-format
 msgid "Perfil «{name}» actualizado con los valores actuales."
 msgstr ""
 
-#: ae5control/ui/pages.py:542
+#: ae5control/ui/pages.py:555
 msgid "Diagnóstico"
 msgstr ""
 
-#: ae5control/ui/pages.py:543
+#: ae5control/ui/pages.py:556
 msgid ""
 "Qué ve el sistema y qué ha cambiado el programa. Todo se puede deshacer."
 msgstr ""
 
-#: ae5control/ui/pages.py:546
+#: ae5control/ui/pages.py:559
 msgid "Estado"
 msgstr ""
 
-#: ae5control/ui/pages.py:548
+#: ae5control/ui/pages.py:561
 msgid "Cambios del programa"
 msgstr ""
 
-#: ae5control/ui/pages.py:548
+#: ae5control/ui/pages.py:561
 msgid "Arreglos del asistente que están aplicados."
 msgstr ""
 
-#: ae5control/ui/pages.py:550
+#: ae5control/ui/pages.py:563
 msgid "Herramientas"
 msgstr ""
 
-#: ae5control/ui/pages.py:551
+#: ae5control/ui/pages.py:564
 msgid "Copiar informe"
 msgstr ""
 
-#: ae5control/ui/pages.py:551
+#: ae5control/ui/pages.py:564
 msgid "Para pegarlo cuando pidas ayuda"
 msgstr ""
 
-#: ae5control/ui/pages.py:552
+#: ae5control/ui/pages.py:565
 msgid "Copiar"
 msgstr ""
 
-#: ae5control/ui/pages.py:556
+#: ae5control/ui/pages.py:569
 msgid "Asistente de primer arranque"
 msgstr ""
 
-#: ae5control/ui/pages.py:556
+#: ae5control/ui/pages.py:569
 msgid "Revisa el sistema y propone los arreglos"
 msgstr ""
 
-#: ae5control/ui/pages.py:557
+#: ae5control/ui/pages.py:570
 msgid "Abrir"
 msgstr ""
 
-#: ae5control/ui/pages.py:564
+#: ae5control/ui/pages.py:577
 msgid "Informe copiado."
 msgstr ""
 
-#: ae5control/ui/pages.py:574 ae5control/ui/pages.py:618
-#: ae5control/ui/pages.py:621
+#: ae5control/ui/pages.py:587 ae5control/ui/pages.py:631
+#: ae5control/ui/pages.py:634
 msgid "Tarjeta"
 msgstr ""
 
-#: ae5control/ui/pages.py:575
+#: ae5control/ui/pages.py:588
 msgid "Subsistema PCI"
 msgstr ""
 
-#: ae5control/ui/pages.py:576
+#: ae5control/ui/pages.py:589
 msgid "Modelo AE-5"
 msgstr ""
 
-#: ae5control/ui/pages.py:576
+#: ae5control/ui/pages.py:589
 msgid "activo"
 msgstr ""
 
-#: ae5control/ui/pages.py:576
+#: ae5control/ui/pages.py:589
 msgid "NO activo"
 msgstr ""
 
-#: ae5control/ui/pages.py:576
+#: ae5control/ui/pages.py:589
 msgid " · forzado"
 msgstr ""
 
-#: ae5control/ui/pages.py:576
+#: ae5control/ui/pages.py:589
 msgid " · sin forzar"
 msgstr ""
 
-#: ae5control/ui/pages.py:579
+#: ae5control/ui/pages.py:592
 msgid "Empaquetado"
 msgstr ""
 
-#: ae5control/ui/pages.py:586
+#: ae5control/ui/pages.py:599
 msgid "Error"
 msgstr ""
 
-#: ae5control/ui/pages.py:586
+#: ae5control/ui/pages.py:599
 msgid "Aviso"
 msgstr ""
 
-#: ae5control/ui/pages.py:599
+#: ae5control/ui/pages.py:612
 msgid "Deshacer"
 msgstr ""
 
-#: ae5control/ui/pages.py:605
+#: ae5control/ui/pages.py:618
 msgid "Ninguno"
 msgstr ""
 
-#: ae5control/ui/pages.py:605
+#: ae5control/ui/pages.py:618
 msgid "El programa no ha cambiado nada del sistema."
 msgstr ""
 
-#: ae5control/ui/pages.py:613
+#: ae5control/ui/pages.py:626
 msgid "Controles de la tarjeta"
 msgstr ""
 
-#: ae5control/ui/pages.py:614
+#: ae5control/ui/pages.py:627
 msgid ""
 "Volúmenes e interruptores de cualquier tarjeta de sonido, con los nombres "
 "que les da su driver. Las opciones propias de la AE-5 están en las demás "
 "páginas."
 msgstr ""
 
-#: ae5control/ui/pages.py:642
+#: ae5control/ui/pages.py:655
 msgid "Controles"
 msgstr ""
 
-#: ae5control/ui/pages.py:647
+#: ae5control/ui/pages.py:660
 msgid "Esta tarjeta no tiene controles que se puedan cambiar."
 msgstr ""
 

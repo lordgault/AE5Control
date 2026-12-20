@@ -26,6 +26,7 @@ DEFAULTS = {
     "active_profile": "",
     "startup_load": "last",         # "none", "last" o "profile:<nombre>"
     "tray": True,                   # icono en la bandeja (lo pone el guardián)
+    "startup_window": False,        # al iniciar sesión, abrir también la ventana
     "language": "auto",             # "auto" (el del sistema), "es" o "en"
 }
 
