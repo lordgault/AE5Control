@@ -77,35 +77,47 @@ def kernel():
     return os.uname().release
 
 
-def find_card():
+def _read(path):
+    try:
+        return Path(path).read_text(errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def find_card(sys_root="/sys/class/sound", proc_root="/proc/asound"):
     """Busca la tarjeta Creative con codec AE-5. Devuelve un dict o None.
 
-    Mira /proc/asound/cardN/codec#* («Codec: Creative Sound BlasterX AE-5»)
-    y, si no lo hay, el nombre «Creative» de /proc/asound/cards.
+    Lee el nombre y el subsistema del codec en /sys/class/sound/hwCnDm
+    (vendor_name, chip_name, subsystem_id: datos que el driver ya tiene
+    guardados) y, si no están, el nombre «Creative» de /proc/asound/cards.
+
+    NO se lee /proc/asound/cardN/codec#*: para generarlo, el driver consulta al
+    chip pieza por pieza, y con los efectos de voz encendidos eso deja la voz
+    del micro metálica (probado el 21-12-2026, Registro, Entrada 70).
     """
     if simulated():
         return {"index": 0, "id": "Creative", "codec": "Creative Sound BlasterX AE-5 (simulada)",
                 "subsystem": "0x11020191"}
-    base = Path("/proc/asound")
     found = None
-    for card in sorted(base.glob("card[0-9]*")):
-        idx = int(card.name[4:])
-        for codec in card.glob("codec#*"):
-            try:
-                text = codec.read_text(errors="replace")
-            except OSError:
-                continue
-            m = re.search(r"^Codec: (.*)$", text, re.M)
-            sub = re.search(r"^Subsystem Id: (\S+)", text, re.M)
-            name = m.group(1) if m else ""
-            if "Creative" in name or (sub and sub.group(1).lower().startswith("0x1102")):
-                cid = (card / "id").read_text().strip() if (card / "id").exists() else ""
-                info = {"index": idx, "id": cid, "codec": name,
-                        "subsystem": sub.group(1) if sub else ""}
-                if "AE-5" in name:
-                    return info
-                found = found or info
-    return found
+    for hw in sorted(Path(sys_root).glob("hwC[0-9]*D[0-9]*")):
+        m = re.match(r"hwC(\d+)D\d+$", hw.name)
+        if not m:
+            continue
+        idx = int(m.group(1))
+        name = " ".join(x for x in (_read(hw / "vendor_name"), _read(hw / "chip_name")) if x)
+        sub = _read(hw / "subsystem_id")
+        if "Creative" in name or sub.lower().startswith("0x1102"):
+            info = {"index": idx, "id": _read(Path(proc_root) / f"card{idx}" / "id"), "codec": name,
+                    "subsystem": sub}
+            if "AE-5" in name:
+                return info
+            found = found or info
+    if found:
+        return found
+    for c in list_cards(proc_root):
+        if "Creative" in c["name"] or c["id"] == "Creative":
+            return {"index": c["index"], "id": c["id"], "codec": c["name"], "subsystem": ""}
+    return None
 
 
 def pci_subsystem():
@@ -153,7 +165,7 @@ def firmware_loaded():
     return ""
 
 
-def list_cards():
+def list_cards(proc_root="/proc/asound"):
     """Tarjetas ALSA: lista de dicts {index, id, name} leída de /proc/asound/cards."""
     if simulated():
         return [{"index": 0, "id": "Creative", "name": "HDA Creative (AE-5 Plus)"},
@@ -163,7 +175,7 @@ def list_cards():
                 {"index": 4, "id": "R24", "name": "Razer Barracuda X 2.4"}]
     out = []
     try:
-        text = Path("/proc/asound/cards").read_text(errors="replace")
+        text = (Path(proc_root) / "cards").read_text(errors="replace")
     except OSError:
         return out
     for m in re.finditer(r"^\s*(\d+) \[(\S+)\s*\]: .+? - (.*)$", text, re.M):
