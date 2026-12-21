@@ -251,3 +251,33 @@ def set_default_node(media_class, node_id):
         _sim_default[media_class] = node_id
         return True
     return set_default(node_id)
+
+
+def idle_devices():
+    """Tarjetas que PipeWire conoce pero que no tienen ninguna salida ni
+    entrada (perfil «Apagado»; WirePlumber lo elige, por ejemplo, si no hay
+    nada enchufado). GNOME las muestra igualmente en Configuración → Sonido.
+    Devuelve una lista de nombres. Comprobado en el equipo del usuario el
+    21-12-2026 con la tarjeta integrada de la placa (diagnostico/wpctl_integrada.txt)."""
+    if system.simulated():
+        return ["Starship/Matisse HD Audio Controller"]
+    code, out, _e = system.run(["pw-dump"], timeout=10)
+    if code != 0:
+        return []
+    try:
+        objs = json.loads(out)
+    except ValueError:
+        return []
+    used = set()
+    devices = []
+    for o in objs:
+        props = (o.get("info") or {}).get("props") or {}
+        if o.get("type") == "PipeWire:Interface:Node" and props.get("media.class") in ("Audio/Sink", "Audio/Source"):
+            try:
+                used.add(int(props.get("device.id")))
+            except (TypeError, ValueError):
+                pass
+        elif o.get("type") == "PipeWire:Interface:Device" and props.get("media.class") == "Audio/Device":
+            devices.append((o.get("id"), short_description(props.get("device.description")
+                                                           or props.get("device.name", "?"))))
+    return [name for did, name in devices if did not in used]

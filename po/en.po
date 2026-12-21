@@ -1585,3 +1585,103 @@ msgstr "No program is using the AE-5 bypassing PipeWire."
 #: ae5control/ui/pages.py
 msgid "Desde el Flatpak solo se pueden revisar las escenas de OBS Studio, no los demás programas."
 msgstr "From the Flatpak only OBS Studio scenes can be checked, not other programs."
+
+#: ae5control/ui/pages.py:18
+msgid "Ninguno (tu voz)"
+msgstr "None (your own voice)"
+
+#: ae5control/ui/pages.py:18
+msgid "De mujer a hombre"
+msgstr "Female to male"
+
+#: ae5control/ui/pages.py:18
+msgid "De hombre a mujer"
+msgstr "Male to female"
+
+#: ae5control/ui/pages.py:18
+msgid "Niño travieso"
+msgstr "Scrappy kid"
+
+#: ae5control/ui/pages.py:18
+msgid "Anciano"
+msgstr "Elderly"
+
+#: ae5control/ui/pages.py:18
+msgid "Orco"
+msgstr "Orc"
+
+#: ae5control/ui/pages.py:18
+msgid "Elfo"
+msgstr "Elf"
+
+#: ae5control/ui/pages.py:18
+msgid "Enano"
+msgstr "Dwarf"
+
+#: ae5control/ui/pages.py:18
+msgid "Alienígena bruto"
+msgstr "Alien brute"
+
+#: ae5control/ui/pages.py:18
+msgid "Robot"
+msgstr "Robot"
+
+#: ae5control/ui/pages.py:18
+msgid "Marine"
+msgstr "Marine"
+
+#: ae5control/ui/pages.py:18
+msgid "Emo"
+msgstr "Emo"
+
+#: ae5control/ui/pages.py:18
+msgid "Voz grave"
+msgstr "Deep voice"
+
+#: ae5control/ui/pages.py:18
+msgid "Duendecillo"
+msgstr "Munchkin"
+
+#: ae5control/fixes.py
+msgid "Que Ubuntu no reponga los ajustes al arrancar"
+msgstr "Stop Ubuntu from restoring settings at startup"
+
+#: ae5control/fixes.py
+msgid "Ubuntu guarda al apagar los ajustes internos de las tarjetas y los vuelve a poner al arrancar, cuando no suena nada. Si entre ellos cambia los efectos del micrófono de la AE-5 («Enable InFX»), la tarjeta silba o se queda muda hasta reiniciar (comprobado el 21-12-2026). Apaga los servicios alsa-restore y alsa-state y aparta el archivo /var/lib/alsa/asound.state sin borrarlo. Tus ajustes de la AE-5 los repone AE-5 Control; los volúmenes de GNOME no cambian."
+msgstr "Ubuntu saves the cards' internal settings at shutdown and puts them back at startup, while nothing is playing. If that changes the AE-5's microphone effects (“Enable InFX”), the card whistles or goes silent until you restart (confirmed on 21-12-2026). This masks the alsa-restore and alsa-state services and moves /var/lib/alsa/asound.state aside without deleting it. AE-5 Control restores your AE-5 settings; GNOME volumes are not affected."
+
+#: ae5control/fixes.py
+msgid "Hecho. Desde el próximo arranque Ubuntu no repone los ajustes de las tarjetas."
+msgstr "Done. From the next startup Ubuntu will not restore the cards' settings."
+
+#: ae5control/fixes.py
+msgid "Deshecho: Ubuntu vuelve a guardar y reponer los ajustes de las tarjetas."
+msgstr "Undone: Ubuntu saves and restores the cards' settings again."
+
+#: ae5control/fixes.py
+msgid "No se pudo deshacer. Copia en la terminal: {cmd}"
+msgstr "Could not undo it. Copy this into a terminal: {cmd}"
+
+#: ae5control/card.py
+msgid "La salida activa o la detección de auriculares no están como las elegiste en Salidas (suele pasar al reiniciar el sonido). El guardián las repone en unos segundos; si no está en marcha, elígelas en Salidas."
+msgstr "The active output or headphone detection is not how you set it in Outputs (this usually happens when the sound system restarts). The keeper puts them back within a few seconds; if it is not running, choose them in Outputs."
+
+#: ae5control/card.py
+msgid "Ubuntu repone al arrancar los ajustes guardados de las tarjetas. Si al hacerlo cambia los efectos del micrófono de la AE-5, la tarjeta silba hasta reiniciar. Abre el asistente y aplica «Que Ubuntu no reponga los ajustes al arrancar»."
+msgstr "Ubuntu restores the cards' saved settings at startup. If that changes the AE-5's microphone effects, the card whistles until you restart. Open the setup assistant and apply “Stop Ubuntu from restoring settings at startup”."
+
+#: ae5control/card.py
+msgid "Ubuntu repone los ajustes de ALSA al arrancar: {r}"
+msgstr "Ubuntu restores ALSA settings at startup: {r}"
+
+#: ae5control/keeper.py
+msgid "«{name}» puesto."
+msgstr "“{name}” set."
+
+#: ae5control/keeper.py
+msgid "No se pudo poner «{name}» sin riesgo: se deja como está."
+msgstr "Could not set “{name}” safely: left as it is."
+
+#: ae5control/ui/app.py
+msgid "Sin salida ni entrada activas (actívalas en Configuración → Sonido):"
+msgstr "No active output or input (turn them on in Settings → Sound):"

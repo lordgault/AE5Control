@@ -14,6 +14,11 @@ FILTER_LABELS = {"Slow Roll Off": _("Caída lenta (Slow Roll Off)"), "Minimum Ph
 OUTPUT_LABELS = {"Speakers": _("Altavoces"), "Headphone": _("Auriculares")}
 INPUT_LABELS = {"Microphone": _("Micrófono (trasero)"), "Line In": _("Entrada de línea"),
                 "Front Microphone": _("Micrófono frontal (no funciona con el driver actual)")}
+VOICEFX_LABELS = {"Neutral": _("Ninguno (tu voz)"), "Female2Male": _("De mujer a hombre"),
+                  "Male2Female": _("De hombre a mujer"), "ScrappyKid": _("Niño travieso"),
+                  "Elderly": _("Anciano"), "Orc": _("Orco"), "Elf": _("Elfo"), "Dwarf": _("Enano"),
+                  "AlienBrute": _("Alienígena bruto"), "Robot": _("Robot"), "Marine": _("Marine"),
+                  "Emo": _("Emo"), "DeepVoice": _("Voz grave"), "Munchkin": _("Duendecillo")}
 SVM_LABELS = {"Normal": "Normal", "Loud": _("Alto (Loud)"), "Night": _("Noche (Night)")}
 
 
@@ -174,7 +179,7 @@ class Inicio(Page):
         tile(_("Firmware / DSP"), bool(st.firmware), (st.firmware or _("No encontrado")), "linux-firmware")
         tile(_("Salida principal"), st.front_on, _("Activada ✓") if st.front_on else _("Silenciada ✗"),
              _("«Front» en el driver: la toma trasera de la tarjeta"))
-        ok_out = st.auto_detect
+        ok_out = st.outputs_ok
         tile(_("Ajustes de salida"), ok_out, (_("Aplicados ✓") if ok_out else _("Restablecidos ✗")),
              f"Output Select: {OUTPUT_LABELS.get(st.output_select, st.output_select or '?')}")
 
@@ -433,7 +438,10 @@ class Microfono(Page):
         self.bind(ScaleRow(self.card, "Wedge Angle Capture Volume", _("Ángulo del enfoque"), _("Wedge Angle"), lambda v, ci: f"{v}°"), g)
         self.bind(SwitchRow(self.card, "FX: Mic SVM Capture Switch", _("Volumen inteligente del micro"), _("Mic SVM")), g)
         self.bind(ScaleRow(self.card, "SVM Level Capture Volume", _("Nivel"), _("SVM Level"), raw), g)
-        self.bind(SwitchRow(self.card, "VoiceFX Capture Switch", _("Cambio de voz"), _("VoiceFX")), g)
+        # En el driver es una lista de 14 voces, no un interruptor, aunque el
+        # nombre acabe en «Switch» (ca0132.c, ca0132_voicefx_info).
+        self.bind(ComboRow(self.card, "VoiceFX Capture Switch", _("Cambio de voz"), _("VoiceFX"),
+                           VOICEFX_LABELS), g)
 
 
 class Perfiles(Page):

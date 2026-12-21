@@ -1520,3 +1520,103 @@ msgstr ""
 #: ae5control/ui/pages.py
 msgid "sin ruta"
 msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Ninguno (tu voz)"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "De mujer a hombre"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "De hombre a mujer"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Niño travieso"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Anciano"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Orco"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Elfo"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Enano"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Alienígena bruto"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Robot"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Marine"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Emo"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Voz grave"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Duendecillo"
+msgstr ""
+
+#: ae5control/fixes.py
+msgid "Que Ubuntu no reponga los ajustes al arrancar"
+msgstr ""
+
+#: ae5control/fixes.py
+msgid "Ubuntu guarda al apagar los ajustes internos de las tarjetas y los vuelve a poner al arrancar, cuando no suena nada. Si entre ellos cambia los efectos del micrófono de la AE-5 («Enable InFX»), la tarjeta silba o se queda muda hasta reiniciar (comprobado el 21-12-2026). Apaga los servicios alsa-restore y alsa-state y aparta el archivo /var/lib/alsa/asound.state sin borrarlo. Tus ajustes de la AE-5 los repone AE-5 Control; los volúmenes de GNOME no cambian."
+msgstr ""
+
+#: ae5control/fixes.py
+msgid "Hecho. Desde el próximo arranque Ubuntu no repone los ajustes de las tarjetas."
+msgstr ""
+
+#: ae5control/fixes.py
+msgid "Deshecho: Ubuntu vuelve a guardar y reponer los ajustes de las tarjetas."
+msgstr ""
+
+#: ae5control/fixes.py
+msgid "No se pudo deshacer. Copia en la terminal: {cmd}"
+msgstr ""
+
+#: ae5control/card.py
+msgid "La salida activa o la detección de auriculares no están como las elegiste en Salidas (suele pasar al reiniciar el sonido). El guardián las repone en unos segundos; si no está en marcha, elígelas en Salidas."
+msgstr ""
+
+#: ae5control/card.py
+msgid "Ubuntu repone al arrancar los ajustes guardados de las tarjetas. Si al hacerlo cambia los efectos del micrófono de la AE-5, la tarjeta silba hasta reiniciar. Abre el asistente y aplica «Que Ubuntu no reponga los ajustes al arrancar»."
+msgstr ""
+
+#: ae5control/card.py
+msgid "Ubuntu repone los ajustes de ALSA al arrancar: {r}"
+msgstr ""
+
+#: ae5control/keeper.py
+msgid "«{name}» puesto."
+msgstr ""
+
+#: ae5control/keeper.py
+msgid "No se pudo poner «{name}» sin riesgo: se deja como está."
+msgstr ""
+
+#: ae5control/ui/app.py
+msgid "Sin salida ni entrada activas (actívalas en Configuración → Sonido):"
+msgstr ""

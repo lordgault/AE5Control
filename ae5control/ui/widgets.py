@@ -34,7 +34,9 @@ class SwitchRow(Bound):
     def _changed(self, *_a):
         if self._updating:
             return
-        self.card.set(self.name, self.row.get_active())
+        if not self.card.set(self.name, self.row.get_active()):
+            GLib.idle_add(lambda: (self.refresh(), False)[1])
+            return
         if self.on_change:
             self.on_change(self.row.get_active())
 
