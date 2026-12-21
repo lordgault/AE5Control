@@ -129,7 +129,7 @@ class Inicio(Page):
         self.out_scale.connect("value-changed", self._vol_changed, "sink")
         self.in_scale.connect("value-changed", self._vol_changed, "source")
 
-        self.prof_group = self.add(group(_("Perfiles rápidos para AE-5"), _("Cada perfil guarda efectos, ecualizador, entrada del micrófono y ajustes de auriculares. Los efectos de voz no cambian.")))
+        self.prof_group = self.add(group(_("Perfiles rápidos para AE-5"), _("Cada perfil guarda efectos, ecualizador, entrada del micrófono y ajustes de auriculares. Los efectos de voz y la ganancia del micrófono no cambian.")))
         self.soft_groups = []
         self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, column_spacing=8, row_spacing=8)
         self.prof_group.add(self.flow)
@@ -490,7 +490,7 @@ class Microfono(Page):
 class Perfiles(Page):
     icon = "view-grid-symbolic"
     title = _("Perfiles")
-    subtitle = _("Guarda y recupera de golpe efectos, ecualizador, entrada del micrófono y ajustes de auriculares (los efectos de voz no), y elige qué se carga al iniciar el sistema.")
+    subtitle = _("Guarda y recupera de golpe efectos, ecualizador, entrada del micrófono y ajustes de auriculares (los efectos de voz y la ganancia del micrófono no), y elige qué se carga al iniciar el sistema.")
 
     def build(self):
         g = self.add(group(_("Nuevo perfil")))

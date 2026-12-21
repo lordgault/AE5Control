@@ -610,10 +610,10 @@ msgstr "Quick profiles for AE-5"
 #: ae5control/ui/pages.py:127
 msgid ""
 "Cada perfil guarda efectos, ecualizador, entrada del micrófono y ajustes de "
-"auriculares. Los efectos de voz no cambian."
+"auriculares. Los efectos de voz y la ganancia del micrófono no cambian."
 msgstr ""
 "Each profile stores effects, equalizer, microphone input and headphone "
-"settings. The voice effects do not change."
+"settings. The voice effects and the microphone gain do not change."
 
 #: ae5control/ui/pages.py:151
 msgid "Hay algo que impide que suene bien"
@@ -947,11 +947,12 @@ msgstr "VoiceFX"
 #: ae5control/ui/pages.py:377
 msgid ""
 "Guarda y recupera de golpe efectos, ecualizador, entrada del micrófono y "
-"ajustes de auriculares (los efectos de voz no), y elige qué se carga al "
-"iniciar el sistema."
+"ajustes de auriculares (los efectos de voz y la ganancia del micrófono no), y "
+"elige qué se carga al iniciar el sistema."
 msgstr ""
 "Save and restore effects, equalizer, microphone input and headphone settings "
-"in one go (not the voice effects), and choose what is loaded at startup."
+"in one go (not the voice effects or the microphone gain), and choose what is "
+"loaded at startup."
 
 #: ae5control/ui/pages.py:380
 msgid "Nuevo perfil"
