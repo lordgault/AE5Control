@@ -29,6 +29,48 @@ class Bandeja(unittest.TestCase):
         self.assertNotIn(despues["Elgato"], antes.values())
         self.assertEqual(len(set(t.items)), len(t.items))
 
+    def test_marca_nueva_se_manda(self):
+        """Al rehacer el menú se mandan también las propiedades (versión 0.8.15)."""
+        activo = ["Plano"]
+
+        def menu():
+            return [MenuItem("Perfiles", children=[MenuItem(n, toggle="radio", checked=(n == activo[0]))
+                                                   for n in ("Plano", "Juegos")])]
+
+        class Bus:
+            senales = []
+
+            def emit_signal(self, _dest, _path, _iface, name, variant):
+                self.senales.append((name, variant))
+
+        t = Tray("id", "t", "i", "", menu, lambda: None)
+        t.bus = Bus()
+        activo[0] = "Juegos"
+        t.refresh_menu()
+        nombres = [n for n, _v in t.bus.senales]
+        self.assertEqual(nombres, ["LayoutUpdated", "ItemsPropertiesUpdated"])
+        props = dict(t.bus.senales[1][1].unpack()[0])
+        juegos = next(i for i, it in t.items.items() if it.label == "Juegos")
+        plano = next(i for i, it in t.items.items() if it.label == "Plano")
+        self.assertEqual(props[juegos]["toggle-state"], 1)
+        self.assertEqual(props[plano]["toggle-state"], 0)
+
+    def test_perfil_desde_la_ventana(self):
+        """Si la ventana cambia el perfil, el guardián rehace el menú."""
+        import tempfile
+        os.environ["AE5_SIMULAR"] = "1"
+        os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
+        from ae5control import config
+        from ae5control.keeper import Keeper
+        k = Keeper()
+        cfg = config.load()
+        cfg["active_profile"] = "Plano"
+        primera = k._menu_signature(cfg)
+        cfg["active_profile"] = "Juegos"
+        self.assertNotEqual(primera, k._menu_signature(cfg))
+        cfg["soft_active"] = {"otra": ""}
+        self.assertNotEqual(primera, k._menu_signature(cfg))
+
 
     def test_nombre_corto_tarjeta(self):
         ae5 = ("CA0132 Sound Core3D [Sound Blaster Recon3D / Z-Series / Sound BlasterX AE-5 Plus] "

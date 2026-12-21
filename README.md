@@ -10,7 +10,7 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 
 > ⚠️ **Hecho con IA.** El código, el icono y la documentación de AE-5 Control los ha escrito Claude, una IA de Anthropic, siguiendo las indicaciones de Patrick, autor del proyecto, que lo ha dirigido y probado en su PC. Revísalo antes de usarlo, como con cualquier programa.
 
-> 🧪 **Versión beta (0.8.10).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares USB Razer Barracuda X. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, ecualizador banda a banda, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, que la salida óptica se activa y se apaga sin dejar mudos los auriculares, y que cambiar los efectos del micrófono sin que suene nada, o cargar «Lo último que dejé» al iniciar sesión, ya no hace silbar la tarjeta, los efectos de voz del micrófono (reducción de ruido, enfoque de voz, volumen inteligente y cambio de voz) con el botón «Probar», que de momento son **experimentales** (ver «Voz metálica»), el aviso de programas que usan la AE-5 por ALSA, y la toma trasera de altavoces (con unos auriculares enchufados en ella). **Sin probar todavía:** la salida óptica con un receptor (ver más abajo), la toma de altavoces con altavoces de verdad y el paquete Flatpak instalado.
+> 🧪 **Versión beta (0.8.15).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares USB Razer Barracuda X. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, ecualizador banda a banda, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, que la salida óptica se activa y se apaga sin dejar mudos los auriculares, y que cambiar los efectos del micrófono sin que suene nada, o cargar «Lo último que dejé» al iniciar sesión, ya no hace silbar la tarjeta, los efectos de voz del micrófono (reducción de ruido, enfoque de voz, volumen inteligente y cambio de voz) con el botón «Probar», que de momento son **experimentales** (ver «Voz metálica»), el aviso de programas que usan la AE-5 por ALSA, la marca del perfil en el menú de la bandeja, y la toma trasera de altavoces (con unos auriculares enchufados en ella; con altavoces de verdad no se ha probado, pero se da por buena así). **Sin probar todavía:** la salida óptica con un receptor (ver más abajo) y el paquete Flatpak instalado.
 
 ## Qué hace
 
@@ -22,7 +22,7 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 | Ecualizador | 10 bandas del DSP (−24 a +24 dB) y presets de fábrica |
 | Efectos por software | Para las demás tarjetas: graves, voces, claridad, amplitud estéreo, volumen igualado y ecualizador de 10 bandas, con perfiles propios de cada tarjeta |
 | Micrófono | Fuente, ganancia (Mic Boost), «What U Hear», efectos de voz y botón «Probar» (graba 5 s y lo reproduce) |
-| Perfiles | Guardar, activar, exportar e importar perfiles (los efectos de voz del micrófono no se guardan en ellos: siguen como los dejes); inicio con la sesión; idioma del programa |
+| Perfiles | Guardar, activar, exportar e importar perfiles (los efectos de voz y la ganancia del micrófono no se guardan en ellos: siguen como los dejes); inicio con la sesión; idioma del programa |
 | Otras tarjetas | Controles de cualquier otra tarjeta de sonido del equipo (interruptores, volúmenes y listas) |
 | Diagnóstico | Estado detallado, informe para copiar, cambios hechos por el programa, con «Deshacer», y aviso de los programas que usan la AE-5 por ALSA saltándose PipeWire |
 | Primer arranque | Asistente que revisa el sistema y propone los arreglos |
@@ -78,7 +78,9 @@ Ubuntu, al arrancar, repone los ajustes que guardó al apagar, y lo hace cuando 
 
 Con el driver de Linux, al encender «Enable InFX» el procesador de la tarjeta pasa el micrófono a 16 kHz y para y vuelve a arrancar dos flujos internos (`ca0132_alt_set_vipsource` en `ca0132.c`). Comprobamos el 21-12-2026 que, si ese interruptor se cambia con el micrófono parado, o si con él encendido se activa o desactiva un efecto de voz, la voz queda metálica y distorsionada, aunque la salida suene bien. Apagarlo y encenderlo con el micrófono abierto lo arregla. Por eso AE-5 Control, al cambiar el interruptor o un efecto de voz, abre el micrófono y la salida (sin guardar nada) y, tras un efecto, apaga y enciende el interruptor. Cada cambio tarda alrededor de un segundo.
 
-**Por qué siguen siendo experimentales.** Más tarde ese mismo día vimos que la voz también se vuelve metálica (a veces, además, acelerada) en otros momentos: al leer `/proc/asound/card0/codec#0` (el programa ya no lo lee; busca la tarjeta en `/sys/bus/hdaudio/devices`), al abrir la ventana del programa y al cargar un perfil. El programa reinicia el interruptor en esos casos, pero no siempre basta. Lo que sí ha funcionado siempre es hacerlo a mano: si la voz suena metálica, apaga y vuelve a encender «Efectos de entrada activados» en la página Micrófono y pruébalo con «Probar». Seguimos buscando la causa.
+**Por qué siguen siendo experimentales.** Más tarde ese mismo día vimos que la voz también se vuelve metálica (a veces, además, acelerada) en otros momentos: al leer `/proc/asound/card0/codec#0` (el programa ya no lo lee; busca la tarjeta en `/sys/bus/hdaudio/devices`), al abrir la ventana del programa y al cargar un perfil. El programa reinicia el interruptor en esos casos, pero no siempre basta. Lo que sí ha funcionado siempre es hacerlo a mano: si la voz suena metálica, apaga y vuelve a encender «Efectos de entrada activados» en la página Micrófono y pruébalo con «Probar».
+
+**Una causa encontrada (0.8.15).** El 21-12-2026 vimos en el equipo de pruebas que tener encendido «Grabar lo que suena» (What U Hear) deja la voz metálica; con él apagado, de momento no ha vuelto a pasar. En el driver ese interruptor solo abre o cierra la entrada de una grabación aparte de la tarjeta, así que no sabemos por qué afecta a la voz. El programa nunca lo enciende por su cuenta y lo avisa junto al interruptor. Si la voz suena metálica, apágalo primero.
 
 ### Lo que no hace (todavía)
 
@@ -93,7 +95,7 @@ Descarga el paquete de la [última versión](https://github.com/lordgault/AE5Con
 ### .deb (Ubuntu, Debian y derivadas)
 
 ```
-sudo apt install ./ae5-control_0.8.10-beta_all.deb
+sudo apt install ./ae5-control_0.8.15-beta_all.deb
 ```
 
 Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarlo: `sudo apt remove ae5-control`. Si actualizas desde la 0.1 y el guardián sigue en marcha, ciérralo antes con `pkill -f "ae5-control --keeper"` o reinicia la sesión.
@@ -101,8 +103,8 @@ Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarl
 ### AppImage
 
 ```
-chmod +x AE-5_Control-0.8.10-beta-x86_64.AppImage
-./AE-5_Control-0.8.10-beta-x86_64.AppImage
+chmod +x AE-5_Control-0.8.15-beta-x86_64.AppImage
+./AE-5_Control-0.8.15-beta-x86_64.AppImage
 ```
 
 Es una AppImage ligera: usa el Python 3, GTK 4 y libadwaita del sistema, que tienen que estar instalados (en Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
@@ -113,7 +115,7 @@ GitHub lo construye y lo añade a cada versión unos minutos después de publica
 
 ```
 flatpak install --user flathub org.gnome.Platform//51
-flatpak install --user ./AE-5_Control-0.8.10-beta-x86_64.flatpak
+flatpak install --user ./AE-5_Control-0.8.15-beta-x86_64.flatpak
 ```
 
 Dentro de Flatpak, los arreglos que piden contraseña se lanzan en el sistema con `flatpak-spawn --host`.
@@ -125,8 +127,8 @@ Python 3.10 o posterior, PyGObject, GTK 4, libadwaita 1.5 o posterior, alsa-lib,
 ## Construir
 
 ```
-sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.10~beta_all.deb
-sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.10-beta-x86_64.AppImage
+sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.15~beta_all.deb
+sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.15-beta-x86_64.AppImage
 flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.lordgault.AE5Control.yml
 ```
 
@@ -161,13 +163,13 @@ Control center for the **Creative Sound BlasterX AE-5 Plus** sound card on Linux
 
 > ⚠️ **Made with AI.** The code, icon and documentation of AE-5 Control were written by Claude, an AI by Anthropic, following the directions of Patrick, the project's author, who guided it and tested it on his PC. Review it before use, as with any program.
 
-> 🧪 **Beta version (0.8.10).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and Razer Barracuda X USB headphones. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, the equalizer band by band, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, turning the optical output on and off without leaving the headphones silent, and that changing the microphone effects while nothing plays, or loading "The last settings I used" at login, no longer makes the card whistle, the microphone voice effects (noise reduction, voice focus, smart volume and voice change) with the "Test" button, which are **experimental** for now (see "Metallic voice"), the warning about programs that use the AE-5 through ALSA, and the rear speaker jack (with headphones plugged into it). **Not tested yet:** the optical output with a receiver (see below), the speaker jack with real speakers and the installed Flatpak.
+> 🧪 **Beta version (0.8.15).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and Razer Barracuda X USB headphones. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, the equalizer band by band, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, turning the optical output on and off without leaving the headphones silent, and that changing the microphone effects while nothing plays, or loading "The last settings I used" at login, no longer makes the card whistle, the microphone voice effects (noise reduction, voice focus, smart volume and voice change) with the "Test" button, which are **experimental** for now (see "Metallic voice"), the warning about programs that use the AE-5 through ALSA, the profile mark in the tray menu, and the rear speaker jack (with headphones plugged into it; not tried with real speakers, but taken as working). **Not tested yet:** the optical output with a receiver (see below) and the installed Flatpak.
 
 The interface is in **English and Spanish** (system language by default; change it in Profiles → Program).
 
 ### What it does
 
-- **Pages:** Home (card status, volume, quick profiles), Outputs (headphones or speakers, auto-detect, headphone gain, DAC filter, speaker channels), Effects (Surround, Crystalizer, Dialog Plus, Smart Volume, X-Bass, processed by the card's DSP), Equalizer (10 DSP bands, −24 to +24 dB, factory presets), Software effects (for other cards: bass, voices, clarity, stereo width, volume leveling and a 10-band equalizer, made with PipeWire filters; similar to the AE-5's but not Creative's algorithms, and they use some CPU), Microphone (with a "Test" button that records 5 s and plays it back), Profiles (the voice effects are not stored in them: they stay as you leave them), Other cards (controls of any other sound card), Diagnostics (report, undo of every change, and a warning about programs that use the AE-5 through ALSA bypassing PipeWire) and a first-run assistant.
+- **Pages:** Home (card status, volume, quick profiles), Outputs (headphones or speakers, auto-detect, headphone gain, DAC filter, speaker channels), Effects (Surround, Crystalizer, Dialog Plus, Smart Volume, X-Bass, processed by the card's DSP), Equalizer (10 DSP bands, −24 to +24 dB, factory presets), Software effects (for other cards: bass, voices, clarity, stereo width, volume leveling and a 10-band equalizer, made with PipeWire filters; similar to the AE-5's but not Creative's algorithms, and they use some CPU), Microphone (with a "Test" button that records 5 s and plays it back), Profiles (the voice effects and the microphone gain are not stored in them: they stay as you leave them), Other cards (controls of any other sound card), Diagnostics (report, undo of every change, and a warning about programs that use the AE-5 through ALSA bypassing PipeWire) and a first-run assistant.
 - **Device choice:** the top button, next to the sidebar, lets you pick the output and the input device separately. With software effects on, choosing another card sends the sound through them; the player does not stop when you switch.
 - **Profiles per card:** each card has a "Flat" profile plus the ones you save; the one in use is shown in red. Home lists quick profiles for the AE-5 and for each card.
 - **System tray:** with "Start with the system" on, a tray icon appears at login with the same device menus, profiles, headphones/speakers and effects switch. On GNOME it needs the «Ubuntu AppIndicators» extension, enabled by default on Ubuntu.
@@ -200,7 +202,9 @@ At startup Ubuntu restores the settings it saved at shutdown, while nothing is p
 
 With the Linux driver, turning on "Enable InFX" makes the card's processor switch the microphone to 16 kHz and stop and restart two internal streams (`ca0132_alt_set_vipsource` in `ca0132.c`). We found on 21-12-2026 that if that switch is changed while the microphone is stopped, or a voice effect is turned on or off while it is on, the voice comes out metallic and distorted, even though the output sounds fine. Turning the switch off and on with the microphone open fixes it. So AE-5 Control opens the microphone and the output (without saving anything) while it changes the switch or a voice effect, and after a voice effect it turns the switch off and on. Each change takes about a second.
 
-**Why they are still experimental.** Later that day we saw the voice also turn metallic (sometimes sped up as well) at other moments: when `/proc/asound/card0/codec#0` is read (the app no longer reads it; it finds the card in `/sys/bus/hdaudio/devices`), when the app window opens and when a profile is loaded. The app restarts the switch in those cases, but that is not always enough. What has always worked is doing it by hand: if your voice sounds metallic, turn "Input effects on" off and on again on the Microphone page and check it with "Test". We are still looking for the cause.
+**Why they are still experimental.** Later that day we saw the voice also turn metallic (sometimes sped up as well) at other moments: when `/proc/asound/card0/codec#0` is read (the app no longer reads it; it finds the card in `/sys/bus/hdaudio/devices`), when the app window opens and when a profile is loaded. The app restarts the switch in those cases, but that is not always enough. What has always worked is doing it by hand: if your voice sounds metallic, turn "Input effects on" off and on again on the Microphone page and check it with "Test".
+
+**One cause found (0.8.15).** On 21-12-2026 we saw on the test PC that having "Record what you hear" (What U Hear) on leaves the voice metallic; with it off, it has not happened again so far. In the driver that switch only opens or closes the input of a separate recording of the card, so we do not know why it affects the voice. The app never turns it on by itself and shows a warning next to the switch. If your voice sounds metallic, turn it off first.
 
 ### Not supported (yet)
 
@@ -212,9 +216,9 @@ With the Linux driver, turning on "Enable InFX" makes the card's processor switc
 
 Download a package from the [latest release](https://github.com/lordgault/AE5Control/releases/latest).
 
-- **.deb:** `sudo apt install ./ae5-control_0.8.10-beta_all.deb` — remove with `sudo apt remove ae5-control`.
-- **AppImage:** `chmod +x AE-5_Control-0.8.10-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
-- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.10-beta-x86_64.flatpak`.
+- **.deb:** `sudo apt install ./ae5-control_0.8.15-beta_all.deb` — remove with `sudo apt remove ae5-control`.
+- **AppImage:** `chmod +x AE-5_Control-0.8.15-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
+- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.15-beta-x86_64.flatpak`.
 
 Requirements: Python 3.10+, PyGObject, GTK 4, libadwaita 1.5+, alsa-lib, PipeWire and WirePlumber.
 
