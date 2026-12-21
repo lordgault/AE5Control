@@ -53,6 +53,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.8.10-beta" date="2026-12-21" type="development">
+      <description>
+        <p>The microphone voice effects now work: changing them, or their main switch, while the microphone was stopped left the voice metallic. The app now keeps the microphone and the output running during the change and restarts the main switch after each effect. New "Test" button on the Microphone page that records 5 seconds and plays them back. Profiles no longer change the voice effects. The voice effects are experimental: the voice can still turn metallic after opening the window or loading a profile; turning "Input effects on" off and on again fixes it.</p>
+        <p xml:lang="es">Los efectos de voz del micrófono ya funcionan: cambiarlos, o su interruptor general, con el micrófono parado dejaba la voz metálica. Ahora el programa mantiene el micrófono y la salida en marcha durante el cambio y reinicia el interruptor general tras cada efecto. Nuevo botón «Probar» en Micrófono, que graba 5 segundos y los reproduce. Los perfiles ya no cambian los efectos de voz. Los efectos de voz son experimentales: la voz todavía puede quedar metálica tras abrir la ventana o cargar un perfil; apagar y encender «Efectos de entrada activados» lo arregla.</p>
+      </description>
+    </release>
     <release version="0.8.5-beta" date="2026-12-21" type="development">
       <description>
         <p>Fixes a whistle (or silence) on the whole AE-5 output that appeared when the microphone effects switch was changed while nothing was playing, for example when Ubuntu restored saved settings at startup. The assistant can now stop that restore. "Voice change" is a list of 14 voices instead of an on/off switch. The keeper puts the output back after the sound system restarts, Home no longer says everything is fine when it is not, and the card selector lists cards with no active output.</p>

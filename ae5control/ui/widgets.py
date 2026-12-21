@@ -143,8 +143,14 @@ def untested_tag():
     return Gtk.Label(label=_("sin probar"), css_classes=["tag-untested"], valign=Gtk.Align.CENTER)
 
 
-def group(title, description="", untested=False):
+def experimental_tag():
+    return Gtk.Label(label=_("experimental"), css_classes=["tag-untested"], valign=Gtk.Align.CENTER)
+
+
+def group(title, description="", untested=False, experimental=False):
     g = Adw.PreferencesGroup(title=title, description=description)
     if untested:
         g.set_header_suffix(untested_tag())
+    elif experimental:
+        g.set_header_suffix(experimental_tag())
     return g

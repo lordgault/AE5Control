@@ -45,6 +45,7 @@ class EnableInFX(unittest.TestCase):
     def test_con_salida_en_marcha_se_cambia_sin_mas(self):
         with mock.patch.object(system, "simulated", return_value=False), \
              mock.patch.object(infx, "playback_running", return_value=True), \
+             mock.patch.object(infx, "capture_running", return_value=True), \
              mock.patch.object(infx, "_start_silence") as start:
             self.assertTrue(infx.set_safely(self.card, True, self._write))
         start.assert_not_called()
@@ -55,6 +56,7 @@ class EnableInFX(unittest.TestCase):
         estados = iter([False, False, True, True, True])
         with mock.patch.object(system, "simulated", return_value=False), \
              mock.patch.object(infx, "playback_running", side_effect=lambda i: next(estados)), \
+             mock.patch.object(infx, "capture_running", return_value=True), \
              mock.patch.object(infx, "_start_silence", return_value=proc), \
              mock.patch.object(infx, "SETTLE", 0):
             self.assertTrue(infx.set_safely(self.card, True, self._write))
@@ -70,6 +72,93 @@ class EnableInFX(unittest.TestCase):
             self.assertFalse(infx.set_safely(self.card, True, self._write))
         self.assertEqual(self.writes, [])
         self.assertTrue(proc.stopped)
+
+    def test_con_micro_parado_lo_abre(self):
+        # Entrada 69: cambiarlo con el micro parado deja la voz metálica.
+        proc = FakeProc()
+        estados = iter([False, False, True])
+        with mock.patch.object(system, "simulated", return_value=False), \
+             mock.patch.object(infx, "playback_running", return_value=True), \
+             mock.patch.object(infx, "capture_running", side_effect=lambda i: next(estados)), \
+             mock.patch.object(infx, "_start_silence") as silence, \
+             mock.patch.object(infx, "_start_capture", return_value=proc), \
+             mock.patch.object(infx, "SETTLE", 0):
+            self.assertTrue(infx.set_safely(self.card, True, self._write))
+        silence.assert_not_called()
+        self.assertEqual(self.writes, [True])
+        self.assertTrue(proc.stopped)
+
+    def test_si_el_micro_no_arranca_no_se_toca(self):
+        proc = FakeProc()
+        with mock.patch.object(system, "simulated", return_value=False), \
+             mock.patch.object(infx, "playback_running", return_value=True), \
+             mock.patch.object(infx, "capture_running", return_value=False), \
+             mock.patch.object(infx, "_start_capture", return_value=proc), \
+             mock.patch.object(infx, "WAIT_RUNNING", 0.1):
+            self.assertFalse(infx.set_safely(self.card, True, self._write))
+        self.assertEqual(self.writes, [])
+        self.assertTrue(proc.stopped)
+
+    def test_efectos_de_voz_con_infx_encendido(self):
+        nr = "FX: Noise Reduction Capture Switch"
+        self.card.mixer.set(INFX, False)
+        self.assertFalse(infx.needs_care(self.card, nr))
+        self.card.mixer.set(INFX, True)
+        self.assertTrue(infx.needs_care(self.card, nr))
+        self.assertTrue(infx.needs_care(self.card, "VoiceFX Capture Switch"))
+        self.assertFalse(infx.needs_care(self.card, "Wedge Angle Capture Volume"))
+        with mock.patch.object(infx, "set_safely", return_value=True) as safe:
+            self.assertTrue(self.card.set(nr, True))
+        self.assertEqual(safe.call_args[0][3], nr)
+
+    def test_efecto_de_voz_reinicia_infx(self):
+        nr = "FX: Noise Reduction Capture Switch"
+        self.card.mixer.set(INFX, True)
+        self.card.mixer.set(nr, False)
+        orden = []
+        real = self.card.mixer.set
+        def spy(n, v):
+            orden.append((n, v))
+            real(n, v)
+        with mock.patch.object(system, "simulated", return_value=False), \
+             mock.patch.object(infx, "playback_running", return_value=True), \
+             mock.patch.object(infx, "capture_running", return_value=True), \
+             mock.patch.object(infx, "SETTLE", 0), \
+             mock.patch.object(self.card.mixer, "set", side_effect=spy):
+            self.assertTrue(self.card.set(nr, True))
+        self.assertEqual(orden, [(nr, True), (INFX, False), (INFX, True)])
+
+    def test_reset_al_arrancar(self):
+        orden = []
+        real = self.card.mixer.set
+        def spy(n, v):
+            orden.append((n, v))
+            real(n, v)
+        self.card.mixer.set(INFX, False)
+        with mock.patch.object(self.card.mixer, "set", side_effect=spy):
+            self.assertTrue(infx.reset(self.card))
+        self.assertEqual(orden, [])          # apagado: no se toca
+        self.card.mixer.set(INFX, True)
+        with mock.patch.object(system, "simulated", return_value=False), \
+             mock.patch.object(infx, "playback_running", return_value=True), \
+             mock.patch.object(infx, "capture_running", return_value=True), \
+             mock.patch.object(infx, "SETTLE", 0), \
+             mock.patch.object(self.card.mixer, "set", side_effect=spy):
+            self.assertTrue(infx.reset(self.card))
+        self.assertEqual(orden, [(INFX, False), (INFX, True)])
+
+    def test_cambio_en_el_chip_reinicia_infx_una_vez(self):
+        from gi.repository import GLib
+        self.card.mixer.set(INFX, True)
+        with mock.patch.object(system, "simulated", return_value=False), \
+             mock.patch.object(C.Card, "INFX_RESET_DELAY_MS", 50), \
+             mock.patch.object(infx, "reset") as reset:
+            for v in (3, 4, 5):     # como al mover un deslizador
+                self.card.set("EQ Band0 Playback Volume", v)
+            loop = GLib.MainLoop()
+            GLib.timeout_add(300, loop.quit)
+            loop.run()
+        self.assertEqual(reset.call_count, 1)
 
     def test_sin_pw_cat_no_se_toca(self):
         with mock.patch.object(system, "simulated", return_value=False), \

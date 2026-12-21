@@ -609,9 +609,11 @@ msgstr "Quick profiles for AE-5"
 
 #: ae5control/ui/pages.py:127
 msgid ""
-"Cada perfil guarda efectos, ecualizador, micrófono y ajustes de auriculares."
+"Cada perfil guarda efectos, ecualizador, entrada del micrófono y ajustes de "
+"auriculares. Los efectos de voz no cambian."
 msgstr ""
-"Each profile stores effects, equalizer, microphone and headphone settings."
+"Each profile stores effects, equalizer, microphone input and headphone "
+"settings. The voice effects do not change."
 
 #: ae5control/ui/pages.py:151
 msgid "Hay algo que impide que suene bien"
@@ -944,11 +946,12 @@ msgstr "VoiceFX"
 
 #: ae5control/ui/pages.py:377
 msgid ""
-"Guarda y recupera de golpe efectos, ecualizador, micrófono y ajustes de "
-"auriculares, y elige qué se carga al iniciar el sistema."
+"Guarda y recupera de golpe efectos, ecualizador, entrada del micrófono y "
+"ajustes de auriculares (los efectos de voz no), y elige qué se carga al "
+"iniciar el sistema."
 msgstr ""
-"Save and restore effects, equalizer, microphone and headphone settings in one"
-" go, and choose what is loaded at startup."
+"Save and restore effects, equalizer, microphone input and headphone settings "
+"in one go (not the voice effects), and choose what is loaded at startup."
 
 #: ae5control/ui/pages.py:380
 msgid "Nuevo perfil"
@@ -1685,3 +1688,53 @@ msgstr "Could not set “{name}” safely: left as it is."
 #: ae5control/ui/app.py
 msgid "Sin salida ni entrada activas (actívalas en Configuración → Sonido):"
 msgstr "No active output or input (turn them on in Settings → Sound):"
+
+#: ae5control/ui/pages.py
+msgid "Probar el micrófono"
+msgstr "Test the microphone"
+
+#: ae5control/ui/pages.py
+msgid "Graba {n} segundos de la AE-5 y los reproduce por su salida, para oír cómo queda tu voz con los efectos de arriba. La grabación no se guarda."
+msgstr "Records {n} seconds from the AE-5 and plays them back through its output, so you can hear how your voice sounds with the effects above. The recording is not kept."
+
+#: ae5control/ui/pages.py
+msgid "Grabar y escuchar"
+msgstr "Record and listen"
+
+#: ae5control/ui/pages.py
+msgid "Habla al pulsar."
+msgstr "Speak after pressing."
+
+#: ae5control/ui/pages.py
+msgid "Probar"
+msgstr "Test"
+
+#: ae5control/ui/pages.py
+msgid "Hacen falta pw-record y pw-play (vienen con PipeWire)."
+msgstr "pw-record and pw-play are needed (they come with PipeWire)."
+
+#: ae5control/ui/pages.py
+msgid "Grabando… habla ahora."
+msgstr "Recording… speak now."
+
+#: ae5control/ui/pages.py
+msgid "Reproduciendo lo grabado…"
+msgstr "Playing the recording…"
+
+#: ae5control/ui/pages.py
+msgid "Hecho. Cambia un efecto y vuelve a probar."
+msgstr "Done. Change an effect and test again."
+
+#: ae5control/ui/pages.py
+msgid "No se pudo hacer la prueba: {err}"
+msgstr "The test could not be done: {err}"
+
+#: ae5control/ui/pages.py
+msgid "Los perfiles no los cambian: siguen como los dejes."
+msgstr "Profiles do not change them: they stay as you leave them."
+
+msgid "experimental"
+msgstr "experimental"
+
+msgid "Los perfiles no los cambian: siguen como los dejes. Si la voz suena metálica, apaga y vuelve a encender «Efectos de entrada activados»."
+msgstr "Profiles do not change them: they stay as you leave them. If your voice sounds metallic, turn «Input effects on» off and on again."

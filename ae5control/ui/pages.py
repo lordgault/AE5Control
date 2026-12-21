@@ -129,7 +129,7 @@ class Inicio(Page):
         self.out_scale.connect("value-changed", self._vol_changed, "sink")
         self.in_scale.connect("value-changed", self._vol_changed, "source")
 
-        self.prof_group = self.add(group(_("Perfiles rápidos para AE-5"), _("Cada perfil guarda efectos, ecualizador, micrófono y ajustes de auriculares.")))
+        self.prof_group = self.add(group(_("Perfiles rápidos para AE-5"), _("Cada perfil guarda efectos, ecualizador, entrada del micrófono y ajustes de auriculares. Los efectos de voz no cambian.")))
         self.soft_groups = []
         self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, column_spacing=8, row_spacing=8)
         self.prof_group.add(self.flow)
@@ -431,7 +431,11 @@ class Microfono(Page):
         self.bind(ComboRow(self.card, C.MIC_BOOST, _("Ganancia del micrófono"), _("Mic Boost")), g)
         self.bind(ScaleRow(self.card, "Capture Volume", _("Volumen de captura"), fmt=pct), g)
         self.bind(SwitchRow(self.card, "What U Hear Capture Switch", _("Grabar lo que suena"), _("What U Hear")), g)
-        g = self.add(group(_("Efectos de voz"), untested=True))
+        g = self.add(group(
+            _("Efectos de voz"),
+            _("Los perfiles no los cambian: siguen como los dejes. Si la voz suena metálica, "
+              "apaga y vuelve a encender «Efectos de entrada activados»."),
+            experimental=True))
         self.bind(SwitchRow(self.card, "Enable InFX Capture Switch", _("Efectos de entrada activados")), g)
         self.bind(SwitchRow(self.card, "FX: Noise Reduction Capture Switch", _("Reducción de ruido"), _("Noise Reduction")), g)
         self.bind(SwitchRow(self.card, "FX: Voice Focus Capture Switch", _("Enfoque de voz"), _("Voice Focus")), g)
@@ -442,12 +446,49 @@ class Microfono(Page):
         # nombre acabe en «Switch» (ca0132.c, ca0132_voicefx_info).
         self.bind(ComboRow(self.card, "VoiceFX Capture Switch", _("Cambio de voz"), _("VoiceFX"),
                            VOICEFX_LABELS), g)
+        self._build_test()
+
+    def _build_test(self):
+        from .. import mictest
+        g = self.add(group(_("Probar el micrófono"),
+                           _("Graba {n} segundos de la AE-5 y los reproduce por su salida, para oír cómo queda "
+                             "tu voz con los efectos de arriba. La grabación no se guarda.").format(n=mictest.SECONDS)))
+        self.test_row = Adw.ActionRow(title=_("Grabar y escuchar"), subtitle=_("Habla al pulsar."))
+        self.test_btn = Gtk.Button(label=_("Probar"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
+        self.test_btn.connect("clicked", self._test)
+        self.test_row.add_suffix(self.test_btn)
+        if not mictest.available():
+            self.test_btn.set_sensitive(False)
+            self.test_row.set_subtitle(_("Hacen falta pw-record y pw-play (vienen con PipeWire)."))
+        g.add(self.test_row)
+
+    def _test(self, *_a):
+        import threading
+        from .. import mictest
+        texts = {"record": _("Grabando… habla ahora."), "play": _("Reproduciendo lo grabado…"),
+                 "done": _("Hecho. Cambia un efecto y vuelve a probar.")}
+
+        def phase(ph):
+            def ui():
+                if ph.startswith("error:"):
+                    self.test_row.set_subtitle(_("No se pudo hacer la prueba: {err}").format(err=ph[6:]))
+                else:
+                    self.test_row.set_subtitle(texts.get(ph, ph))
+                if ph == "done" or ph.startswith("error:"):
+                    self.test_btn.set_sensitive(True)
+                return False
+            GLib.idle_add(ui)
+
+        if not self.card.ok:
+            return
+        self.test_btn.set_sensitive(False)
+        threading.Thread(target=mictest.run, args=(self.card.index, phase), daemon=True).start()
 
 
 class Perfiles(Page):
     icon = "view-grid-symbolic"
     title = _("Perfiles")
-    subtitle = _("Guarda y recupera de golpe efectos, ecualizador, micrófono y ajustes de auriculares, y elige qué se carga al iniciar el sistema.")
+    subtitle = _("Guarda y recupera de golpe efectos, ecualizador, entrada del micrófono y ajustes de auriculares (los efectos de voz no), y elige qué se carga al iniciar el sistema.")
 
     def build(self):
         g = self.add(group(_("Nuevo perfil")))

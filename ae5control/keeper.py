@@ -107,10 +107,17 @@ def load_startup(card, cfg, pending=None):
         name = what[len("profile:"):]
         try:
             failed = profiles.apply(card, name)
-            if infx.NAME in failed:
-                pending[infx.NAME] = profiles.load(name)["controls"][infx.NAME]
         except (OSError, ValueError):
             return _("no se encuentra el perfil «{name}»").format(name=name)
+        # Los efectos de voz no van en los perfiles: se reponen como se dejaron.
+        try:
+            last = json.loads(last_state_file().read_text())
+        except (OSError, ValueError):
+            last = {}
+        for n in [infx.NAME] + [k for k in profiles.NOT_IN_PROFILES if k != infx.NAME]:
+            v = last.get(n)
+            if v is not None and not card.set(n, v) and n == infx.NAME:
+                pending[n] = v
         cfg["active_profile"] = name
         config.save(cfg)
         return _("perfil «{name}»").format(name=name) + (_(" ({n} controles fallaron)").format(n=len(failed)) if failed else "")
@@ -175,6 +182,7 @@ class Keeper:
             if not outputs_ok(self.card, cfg):
                 apply_outputs(self.card, cfg)
                 log(_("PipeWire había restablecido los ajustes: vueltos a poner."))
+                infx.reset(self.card)   # PipeWire también descoloca el micro (Entrada 70)
             if self.pending and self.tick % 5 == 0:
                 self.pending_tries += 1
                 for n, v in list(self.pending.items()):
@@ -210,6 +218,8 @@ class Keeper:
         if cfg.get("keeper_mic_boost"):
             self.card.set(MIC_BOOST, cfg["keeper_mic_boost"])
         log(_("Inicio: ajustes de salida aplicados; opciones de sonido: ") + load_startup(self.card, cfg, self.pending) + ".")
+        if not self.pending.get(infx.NAME) and not infx.reset(self.card):
+            log(_("No se pudo reiniciar «{name}» sin riesgo: se deja como está.").format(name=infx.NAME))
         if cfg.get("startup_window") and self.first_start:
             open_window()
         self.first_start = False
