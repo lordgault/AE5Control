@@ -128,6 +128,25 @@ class EnableInFX(unittest.TestCase):
             self.assertTrue(self.card.set(nr, True))
         self.assertEqual(orden, [(nr, True), (INFX, False), (INFX, True)])
 
+    def test_reset_al_arrancar(self):
+        orden = []
+        real = self.card.mixer.set
+        def spy(n, v):
+            orden.append((n, v))
+            real(n, v)
+        self.card.mixer.set(INFX, False)
+        with mock.patch.object(self.card.mixer, "set", side_effect=spy):
+            self.assertTrue(infx.reset(self.card))
+        self.assertEqual(orden, [])          # apagado: no se toca
+        self.card.mixer.set(INFX, True)
+        with mock.patch.object(system, "simulated", return_value=False), \
+             mock.patch.object(infx, "playback_running", return_value=True), \
+             mock.patch.object(infx, "capture_running", return_value=True), \
+             mock.patch.object(infx, "SETTLE", 0), \
+             mock.patch.object(self.card.mixer, "set", side_effect=spy):
+            self.assertTrue(infx.reset(self.card))
+        self.assertEqual(orden, [(INFX, False), (INFX, True)])
+
     def test_sin_pw_cat_no_se_toca(self):
         with mock.patch.object(system, "simulated", return_value=False), \
              mock.patch.object(infx, "playback_running", return_value=False), \

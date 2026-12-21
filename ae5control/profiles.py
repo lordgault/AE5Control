@@ -91,6 +91,10 @@ def apply(card, name):
     # Los perfiles guardados antes de la 0.8.10 pueden llevar «Enable InFX»: se ignora.
     failed = [n for n, v in data.get("controls", {}).items()
               if v is not None and n not in NOT_IN_PROFILES and _fits(card, n, v) and not card.set(n, v)]
+    # Cambiar los controles del procesador deja la voz metálica si los efectos
+    # de voz están encendidos; reiniciar su interruptor lo arregla (Entrada 69).
+    from . import infx
+    infx.reset(card)
     return failed
 
 

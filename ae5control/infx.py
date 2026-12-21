@@ -126,12 +126,22 @@ def _wait(running, card_index, p):
     return True
 
 
-def set_safely(card, value, write, name=NAME):
+def reset(card):
+    """Si «Enable InFX» está encendido, lo apaga y lo vuelve a encender con la
+    salida y el micro en marcha. Se hace al arrancar el guardián: el usuario vio
+    la voz metálica al arrancar con el interruptor ya encendido (21-12-2026,
+    Registro, Entrada 69), y apagarlo y encenderlo lo arregla."""
+    if not bool(card.get(NAME, False)):
+        return True
+    return set_safely(card, True, lambda v: None, name="reset", force=True)
+
+
+def set_safely(card, value, write, name=NAME, force=False):
     """Cambia «Enable InFX» (o un efecto de voz) con la salida y el micro en
     marcha. `write(value)` hace la escritura en el control. Devuelve True si se
     cambió (o ya tenía ese valor)."""
     cur = card.get(name)
-    if cur == value or (isinstance(value, bool) and cur is not None and bool(cur) == value):
+    if not force and (cur == value or (isinstance(value, bool) and cur is not None and bool(cur) == value)):
         return True
     if system.simulated():
         write(value)
