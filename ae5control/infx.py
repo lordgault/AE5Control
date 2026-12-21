@@ -25,8 +25,9 @@ import time
 from . import system
 
 NAME = "Enable InFX Capture Switch"
-# Efectos de voz: con «Enable InFX» encendido, cambiarlos con el micro parado
-# también deja la voz metálica (probado el 21-12-2026, Registro, Entrada 69).
+# Efectos de voz: con «Enable InFX» encendido, cambiarlos deja a veces la voz
+# metálica, aunque el micro esté abierto (probado el 21-12-2026, Registro,
+# Entrada 69). Se cambian con todo en marcha y luego se reinicia «Enable InFX».
 VOICE_FX = ("FX: Noise Reduction Capture Switch", "FX: Voice Focus Capture Switch",
             "FX: Mic SVM Capture Switch", "VoiceFX Capture Switch")
 
@@ -149,6 +150,14 @@ def set_safely(card, value, write, name=NAME):
         if procs:
             time.sleep(SETTLE)
         write(value)
+        if name != NAME:
+            # Con solo el micro abierto no basta: el efecto puede dejar la voz
+            # metálica. Apagar y encender «Enable InFX» con todo en marcha lo
+            # arregla (probado por el usuario el 21-12-2026, Entrada 69).
+            time.sleep(SETTLE)
+            card.mixer.set(NAME, False)
+            time.sleep(SETTLE)
+            card.mixer.set(NAME, True)
         if procs:
             time.sleep(SETTLE)
         return True
