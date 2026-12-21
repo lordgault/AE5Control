@@ -53,6 +53,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.8.5-beta" date="2026-12-21" type="development">
+      <description>
+        <p>Fixes a whistle (or silence) on the whole AE-5 output that appeared when the microphone effects switch was changed while nothing was playing, for example when Ubuntu restored saved settings at startup. The assistant can now stop that restore. "Voice change" is a list of 14 voices instead of an on/off switch. The keeper puts the output back after the sound system restarts, Home no longer says everything is fine when it is not, and the card selector lists cards with no active output.</p>
+        <p xml:lang="es">Arregla un silbido (o silencio) en toda la salida de la AE-5 que aparecía al cambiar el interruptor de los efectos del micrófono sin que sonara nada, por ejemplo cuando Ubuntu reponía los ajustes guardados al arrancar. El asistente puede apagar esa reposición. «Cambio de voz» es una lista de 14 voces en lugar de un interruptor. El guardián repone la salida tras reiniciar el sonido, Inicio ya no dice que todo está en orden cuando no lo está y el selector de tarjeta muestra las tarjetas sin salida activa.</p>
+      </description>
+    </release>
     <release version="0.8.1-beta" date="2026-12-20" type="development">
       <description>
         <p>The sidebar now runs from top to bottom and the card selector sits next to it. Diagnostics warns about programs that use the AE-5 directly through ALSA, bypassing PipeWire (for example an ALSA source in OBS Studio, which can make OBS hang when closing).</p>

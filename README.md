@@ -10,7 +10,7 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 
 > ⚠️ **Hecho con IA.** El código, el icono y la documentación de AE-5 Control los ha escrito Claude, una IA de Anthropic, siguiendo las indicaciones de Patrick, autor del proyecto, que lo ha dirigido y probado en su PC. Revísalo antes de usarlo, como con cualquier programa.
 
-> 🧪 **Versión beta (0.8.1).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares USB Razer Barracuda X. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, y que la salida óptica se activa y se apaga sin dejar mudos los auriculares. **Sin probar todavía:** la salida óptica con un receptor (ver más abajo), los efectos de voz del micrófono (marcados «sin probar» en el programa), los altavoces y el paquete Flatpak instalado. El ecualizador no se ha probado banda a banda.
+> 🧪 **Versión beta (0.8.5).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares USB Razer Barracuda X. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, ecualizador banda a banda, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, que la salida óptica se activa y se apaga sin dejar mudos los auriculares, y que cambiar los efectos del micrófono sin que suene nada ya no hace silbar la tarjeta. **Sin probar todavía:** la salida óptica con un receptor (ver más abajo), los efectos de voz del micrófono (marcados «sin probar» en el programa), los altavoces y el paquete Flatpak instalado.
 
 ## Qué hace
 
@@ -61,7 +61,18 @@ En una instalación nueva de Ubuntu, la AE-5 Plus a veces arranca mal o sin soni
 2. **Activar la salida principal** (el driver la llama «Front», pero es la toma trasera de la tarjeta, no el panel frontal de la caja): si está silenciada, la toma trasera no suena.
 3. **Usar la salida «Línea de salida / Altavoz»** de PipeWire. Se elige a mano en Configuración → Sonido: las salidas «Auriculares / …» silencian esa salida principal («Front»).
 4. **Iniciar con el sistema**: el proceso en segundo plano (`ae5-control --keeper`) pone el icono de la bandeja, carga tus ajustes y vuelve a poner «Output Select» y la detección de auriculares cuando PipeWire los restablece.
-5. Ajustes recomendados, desmarcados: Mic Boost a 30 dB; Center, LFE y Surround a 90.
+5. **Que Ubuntu no reponga los ajustes al arrancar** (enmascara `alsa-restore.service` y `alsa-state.service` y aparta `/var/lib/alsa/asound.state` sin borrarlo). Pide la contraseña. Ver «Silbido de la AE-5» más abajo.
+6. Ajustes recomendados, desmarcados: Mic Boost a 30 dB; Center, LFE y Surround a 90.
+
+### Silbido de la AE-5
+
+Si se cambia **«Enable InFX»** (el interruptor general de los efectos del micrófono) mientras la AE-5 no está reproduciendo nada, el procesador de la tarjeta se queda mal: toda la salida silba (tonos agudos fijos) o se queda muda hasta reiniciar el ordenador. Con sonido saliendo se puede cambiar sin problema. Lo comprobamos el 21-12-2026 en el equipo de pruebas; la causa exacta dentro del driver no la sabemos.
+
+Ubuntu, al arrancar, repone los ajustes que guardó al apagar, y lo hace cuando no suena nada; si entre ellos está ese interruptor encendido, la tarjeta arranca silbando. Por eso:
+
+- AE-5 Control, si la salida está parada, reproduce un momento de silencio en la AE-5 mientras cambia ese interruptor (desde la ventana, los perfiles o al iniciar sesión). Si no consigue poner la salida en marcha, no lo cambia.
+- El asistente ofrece apagar la reposición de Ubuntu, e Inicio y Diagnóstico avisan si sigue activa. Para deshacerlo a mano: `sudo systemctl unmask alsa-restore.service alsa-state.service`.
+- Si ya te pasa: reinicia el ordenador.
 
 ### Lo que no hace (todavía)
 
@@ -76,7 +87,7 @@ Descarga el paquete de la [última versión](https://github.com/lordgault/AE5Con
 ### .deb (Ubuntu, Debian y derivadas)
 
 ```
-sudo apt install ./ae5-control_0.8.1-beta_all.deb
+sudo apt install ./ae5-control_0.8.5-beta_all.deb
 ```
 
 Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarlo: `sudo apt remove ae5-control`. Si actualizas desde la 0.1 y el guardián sigue en marcha, ciérralo antes con `pkill -f "ae5-control --keeper"` o reinicia la sesión.
@@ -84,8 +95,8 @@ Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarl
 ### AppImage
 
 ```
-chmod +x AE-5_Control-0.8.1-beta-x86_64.AppImage
-./AE-5_Control-0.8.1-beta-x86_64.AppImage
+chmod +x AE-5_Control-0.8.5-beta-x86_64.AppImage
+./AE-5_Control-0.8.5-beta-x86_64.AppImage
 ```
 
 Es una AppImage ligera: usa el Python 3, GTK 4 y libadwaita del sistema, que tienen que estar instalados (en Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
@@ -96,7 +107,7 @@ GitHub lo construye y lo añade a cada versión unos minutos después de publica
 
 ```
 flatpak install --user flathub org.gnome.Platform//51
-flatpak install --user ./AE-5_Control-0.8.1-beta-x86_64.flatpak
+flatpak install --user ./AE-5_Control-0.8.5-beta-x86_64.flatpak
 ```
 
 Dentro de Flatpak, los arreglos que piden contraseña se lanzan en el sistema con `flatpak-spawn --host`.
@@ -108,8 +119,8 @@ Python 3.10 o posterior, PyGObject, GTK 4, libadwaita 1.5 o posterior, alsa-lib,
 ## Construir
 
 ```
-sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.1~beta_all.deb
-sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.1-beta-x86_64.AppImage
+sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.5~beta_all.deb
+sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.5-beta-x86_64.AppImage
 flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.lordgault.AE5Control.yml
 ```
 
@@ -144,7 +155,7 @@ Control center for the **Creative Sound BlasterX AE-5 Plus** sound card on Linux
 
 > ⚠️ **Made with AI.** The code, icon and documentation of AE-5 Control were written by Claude, an AI by Anthropic, following the directions of Patrick, the project's author, who guided it and tested it on his PC. Review it before use, as with any program.
 
-> 🧪 **Beta version (0.8.1).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and Razer Barracuda X USB headphones. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, and turning the optical output on and off without leaving the headphones silent. **Not tested yet:** the optical output with a receiver (see below), the microphone voice effects (marked "not tested" in the app), speakers and the installed Flatpak. The equalizer has not been tested band by band.
+> 🧪 **Beta version (0.8.5).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and Razer Barracuda X USB headphones. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, the equalizer band by band, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, turning the optical output on and off without leaving the headphones silent, and that changing the microphone effects while nothing plays no longer makes the card whistle. **Not tested yet:** the optical output with a receiver (see below), the microphone voice effects (marked "not tested" in the app), speakers and the installed Flatpak.
 
 The interface is in **English and Spanish** (system language by default; change it in Profiles → Program).
 
@@ -171,7 +182,13 @@ While the optical output is on, PipeWire only uses the card's digital output, so
 
 ### First-run fixes
 
-On a fresh Ubuntu install the AE-5 Plus sometimes starts in the wrong mode or with no sound on the rear jack. The assistant checks the system and only proposes the fixes that are needed, all of them reversible from Diagnostics: force the AE-5 model (`options snd-hda-intel model=ae5` in `/etc/modprobe.d/ae5-plus.conf`, needs password and reboot), unmute the main output (the driver calls it «Front», but it is the card's rear jack, not the case's front panel), use the PipeWire output «Line Out / Speaker» (the «Headphones» outputs mute that main output), and start with the session to keep the output settings that PipeWire resets.
+On a fresh Ubuntu install the AE-5 Plus sometimes starts in the wrong mode or with no sound on the rear jack. The assistant checks the system and only proposes the fixes that are needed, all of them reversible from Diagnostics: force the AE-5 model (`options snd-hda-intel model=ae5` in `/etc/modprobe.d/ae5-plus.conf`, needs password and reboot), unmute the main output (the driver calls it «Front», but it is the card's rear jack, not the case's front panel), use the PipeWire output «Line Out / Speaker» (the «Headphones» outputs mute that main output), stop Ubuntu from restoring the cards' saved settings at startup (see below), and start with the session to keep the output settings that PipeWire resets.
+
+### AE-5 whistling
+
+If **"Enable InFX"** (the main switch of the microphone effects) is changed while the AE-5 is not playing anything, the card's processor gets stuck: the whole output whistles (fixed high-pitched tones) or goes silent until you restart the computer. While sound is playing it can be changed safely. We confirmed this on 21-12-2026 on the test PC; we don't know the exact cause inside the driver.
+
+At startup Ubuntu restores the settings it saved at shutdown, while nothing is playing, so if that switch was on the card starts up whistling. Therefore AE-5 Control plays a moment of silence on the AE-5 while it changes that switch if the output is stopped (and does not change it if it cannot start the output), and the assistant offers to turn off Ubuntu's restore (`sudo systemctl unmask alsa-restore.service alsa-state.service` undoes it). If it is already happening, restart the computer.
 
 ### Not supported (yet)
 
@@ -183,9 +200,9 @@ On a fresh Ubuntu install the AE-5 Plus sometimes starts in the wrong mode or wi
 
 Download a package from the [latest release](https://github.com/lordgault/AE5Control/releases/latest).
 
-- **.deb:** `sudo apt install ./ae5-control_0.8.1-beta_all.deb` — remove with `sudo apt remove ae5-control`.
-- **AppImage:** `chmod +x AE-5_Control-0.8.1-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
-- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.1-beta-x86_64.flatpak`.
+- **.deb:** `sudo apt install ./ae5-control_0.8.5-beta_all.deb` — remove with `sudo apt remove ae5-control`.
+- **AppImage:** `chmod +x AE-5_Control-0.8.5-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
+- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.5-beta-x86_64.flatpak`.
 
 Requirements: Python 3.10+, PyGObject, GTK 4, libadwaita 1.5+, alsa-lib, PipeWire and WirePlumber.
 
