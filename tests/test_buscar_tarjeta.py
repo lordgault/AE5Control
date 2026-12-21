@@ -44,6 +44,11 @@ class BuscarTarjeta(unittest.TestCase):
         self.assertEqual(info["codec"], "Creative Sound BlasterX AE-5")
         self.assertEqual(info["subsystem"], "0x11020191")
 
+    def test_por_hdaudio(self):
+        self._hw("hdaudioC0D0", "Creative", "Sound BlasterX AE-5", "0x11020191")
+        info = system.find_card(str(self.sys), str(self.proc))
+        self.assertEqual(info["codec"], "Creative Sound BlasterX AE-5")
+
     def test_sin_sysfs_usa_cards(self):
         info = system.find_card(str(self.sys), str(self.proc))
         self.assertEqual(info["index"], 0)

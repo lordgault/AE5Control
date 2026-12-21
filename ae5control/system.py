@@ -84,12 +84,15 @@ def _read(path):
         return ""
 
 
-def find_card(sys_root="/sys/class/sound", proc_root="/proc/asound"):
+SYS_CODEC_DIRS = ("/sys/bus/hdaudio/devices", "/sys/class/sound")
+
+
+def find_card(sys_roots=SYS_CODEC_DIRS, proc_root="/proc/asound"):
     """Busca la tarjeta Creative con codec AE-5. Devuelve un dict o None.
 
-    Lee el nombre y el subsistema del codec en /sys/class/sound/hwCnDm
-    (vendor_name, chip_name, subsystem_id: datos que el driver ya tiene
-    guardados) y, si no están, el nombre «Creative» de /proc/asound/cards.
+    Lee el nombre y el subsistema del codec en /sys/bus/hdaudio/devices/
+    hdaudioCnDm o /sys/class/sound/hwCnDm (vendor_name, chip_name,
+    subsystem_id: datos que el driver ya tiene guardados) y, si no están, el nombre «Creative» de /proc/asound/cards.
 
     NO se lee /proc/asound/cardN/codec#*: para generarlo, el driver consulta al
     chip pieza por pieza, y con los efectos de voz encendidos eso deja la voz
@@ -99,8 +102,11 @@ def find_card(sys_root="/sys/class/sound", proc_root="/proc/asound"):
         return {"index": 0, "id": "Creative", "codec": "Creative Sound BlasterX AE-5 (simulada)",
                 "subsystem": "0x11020191"}
     found = None
-    for hw in sorted(Path(sys_root).glob("hwC[0-9]*D[0-9]*")):
-        m = re.match(r"hwC(\d+)D\d+$", hw.name)
+    if isinstance(sys_roots, str):
+        sys_roots = (sys_roots,)
+    hws = [hw for root in sys_roots for hw in sorted(Path(root).glob("*C[0-9]*D[0-9]*"))]
+    for hw in hws:
+        m = re.match(r"(?:hw|hdaudio)C(\d+)D\d+$", hw.name)
         if not m:
             continue
         idx = int(m.group(1))
