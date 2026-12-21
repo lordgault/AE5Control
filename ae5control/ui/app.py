@@ -62,6 +62,19 @@ class App(Adw.Application):
         if not config.load().get("first_run_done"):
             self.show_page("asistente")
         self.win.present()
+        # Al abrir la ventana, la voz del micro quedaba metálica con los efectos
+        # de voz encendidos (probado el 21-12-2026, Registro, Entrada 70); se
+        # reinicia su interruptor cuando la ventana ya está en marcha.
+        if self.card.ok:
+            GLib.timeout_add_seconds(2, self._infx_reset)
+
+    def _infx_reset(self):
+        from .. import infx
+        try:
+            infx.reset(self.card)
+        except Exception:
+            pass
+        return False
 
     # ----- ventana -----
     WIN_FILE = "ventana.json"   # aparte de config.json para no pisarse con el guardián

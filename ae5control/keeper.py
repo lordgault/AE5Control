@@ -182,6 +182,7 @@ class Keeper:
             if not outputs_ok(self.card, cfg):
                 apply_outputs(self.card, cfg)
                 log(_("PipeWire había restablecido los ajustes: vueltos a poner."))
+                infx.reset(self.card)   # PipeWire también descoloca el micro (Entrada 70)
             if self.pending and self.tick % 5 == 0:
                 self.pending_tries += 1
                 for n, v in list(self.pending.items()):
