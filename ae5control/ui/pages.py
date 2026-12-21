@@ -430,11 +430,13 @@ class Microfono(Page):
         self.bind(ComboRow(self.card, "Input Source", _("Fuente"), "Input Source", INPUT_LABELS), g)
         self.bind(ComboRow(self.card, C.MIC_BOOST, _("Ganancia del micrófono"), _("Mic Boost")), g)
         self.bind(ScaleRow(self.card, "Capture Volume", _("Volumen de captura"), fmt=pct), g)
-        self.bind(SwitchRow(self.card, "What U Hear Capture Switch", _("Grabar lo que suena"), _("What U Hear")), g)
+        self.bind(SwitchRow(self.card, "What U Hear Capture Switch", _("Grabar lo que suena"),
+                            _("What U Hear. Encendido, la voz del micrófono puede sonar metálica.")), g)
         g = self.add(group(
             _("Efectos de voz"),
             _("Los perfiles no los cambian: siguen como los dejes. Si la voz suena metálica, "
-              "apaga y vuelve a encender «Efectos de entrada activados»."),
+              "apaga «Grabar lo que suena»; si sigue igual, apaga y vuelve a encender "
+              "«Efectos de entrada activados»."),
             experimental=True))
         self.bind(SwitchRow(self.card, "Enable InFX Capture Switch", _("Efectos de entrada activados")), g)
         self.bind(SwitchRow(self.card, "FX: Noise Reduction Capture Switch", _("Reducción de ruido"), _("Noise Reduction")), g)

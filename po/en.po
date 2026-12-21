@@ -1738,3 +1738,9 @@ msgstr "experimental"
 
 msgid "Los perfiles no los cambian: siguen como los dejes. Si la voz suena metálica, apaga y vuelve a encender «Efectos de entrada activados»."
 msgstr "Profiles do not change them: they stay as you leave them. If your voice sounds metallic, turn «Input effects on» off and on again."
+
+msgid "What U Hear. Encendido, la voz del micrófono puede sonar metálica."
+msgstr "What U Hear. When on, the microphone voice may sound metallic."
+
+msgid "Los perfiles no los cambian: siguen como los dejes. Si la voz suena metálica, apaga «Grabar lo que suena»; si sigue igual, apaga y vuelve a encender «Efectos de entrada activados»."
+msgstr "Profiles do not change them: they stay as you leave them. If your voice sounds metallic, turn off «Record what you hear»; if it still does, turn «Input effects on» off and on again."
