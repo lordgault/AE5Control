@@ -45,6 +45,7 @@ class EnableInFX(unittest.TestCase):
     def test_con_salida_en_marcha_se_cambia_sin_mas(self):
         with mock.patch.object(system, "simulated", return_value=False), \
              mock.patch.object(infx, "playback_running", return_value=True), \
+             mock.patch.object(infx, "capture_running", return_value=True), \
              mock.patch.object(infx, "_start_silence") as start:
             self.assertTrue(infx.set_safely(self.card, True, self._write))
         start.assert_not_called()
@@ -55,6 +56,7 @@ class EnableInFX(unittest.TestCase):
         estados = iter([False, False, True, True, True])
         with mock.patch.object(system, "simulated", return_value=False), \
              mock.patch.object(infx, "playback_running", side_effect=lambda i: next(estados)), \
+             mock.patch.object(infx, "capture_running", return_value=True), \
              mock.patch.object(infx, "_start_silence", return_value=proc), \
              mock.patch.object(infx, "SETTLE", 0):
             self.assertTrue(infx.set_safely(self.card, True, self._write))
@@ -66,6 +68,32 @@ class EnableInFX(unittest.TestCase):
         with mock.patch.object(system, "simulated", return_value=False), \
              mock.patch.object(infx, "playback_running", return_value=False), \
              mock.patch.object(infx, "_start_silence", return_value=proc), \
+             mock.patch.object(infx, "WAIT_RUNNING", 0.1):
+            self.assertFalse(infx.set_safely(self.card, True, self._write))
+        self.assertEqual(self.writes, [])
+        self.assertTrue(proc.stopped)
+
+    def test_con_micro_parado_lo_abre(self):
+        # Entrada 69: cambiarlo con el micro parado deja la voz metálica.
+        proc = FakeProc()
+        estados = iter([False, False, True])
+        with mock.patch.object(system, "simulated", return_value=False), \
+             mock.patch.object(infx, "playback_running", return_value=True), \
+             mock.patch.object(infx, "capture_running", side_effect=lambda i: next(estados)), \
+             mock.patch.object(infx, "_start_silence") as silence, \
+             mock.patch.object(infx, "_start_capture", return_value=proc), \
+             mock.patch.object(infx, "SETTLE", 0):
+            self.assertTrue(infx.set_safely(self.card, True, self._write))
+        silence.assert_not_called()
+        self.assertEqual(self.writes, [True])
+        self.assertTrue(proc.stopped)
+
+    def test_si_el_micro_no_arranca_no_se_toca(self):
+        proc = FakeProc()
+        with mock.patch.object(system, "simulated", return_value=False), \
+             mock.patch.object(infx, "playback_running", return_value=True), \
+             mock.patch.object(infx, "capture_running", return_value=False), \
+             mock.patch.object(infx, "_start_capture", return_value=proc), \
              mock.patch.object(infx, "WAIT_RUNNING", 0.1):
             self.assertFalse(infx.set_safely(self.card, True, self._write))
         self.assertEqual(self.writes, [])

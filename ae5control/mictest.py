@@ -51,6 +51,16 @@ def run(card_index, on_phase, seconds=SECONDS):
     if not st.ok or not st.source_name or not st.sink_name:
         on_phase("error:" + (st.error or "no source/sink"))
         return
+    # La salida en marcha durante toda la prueba, como en infx.py: si arranca
+    # de golpe con los efectos activos, el procesador puede pitar un momento
+    # (Registro, Entrada 62).
+    from . import infx
+    silence = None if infx.playback_running(card_index) else infx._start_silence(card_index)
+    if silence is not None:
+        t0 = time.monotonic()
+        while not infx.playback_running(card_index) and time.monotonic() - t0 < infx.WAIT_RUNNING:
+            time.sleep(0.05)
+        time.sleep(infx.SETTLE)
     fd, path = tempfile.mkstemp(prefix="ae5-mictest-", suffix=".wav", dir=_tmpdir())
     os.close(fd)
     try:
@@ -76,6 +86,8 @@ def run(card_index, on_phase, seconds=SECONDS):
         code, _out, err = system.run(["pw-play", "--target", st.sink_name, path], timeout=seconds + 10)
         on_phase("done" if code == 0 else "error:" + err.strip())
     finally:
+        if silence is not None:
+            infx._stop(silence)
         try:
             os.unlink(path)
         except OSError:
