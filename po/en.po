@@ -609,9 +609,11 @@ msgstr "Quick profiles for AE-5"
 
 #: ae5control/ui/pages.py:127
 msgid ""
-"Cada perfil guarda efectos, ecualizador, micrófono y ajustes de auriculares."
+"Cada perfil guarda efectos, ecualizador, entrada del micrófono y ajustes de "
+"auriculares. Los efectos de voz no cambian."
 msgstr ""
-"Each profile stores effects, equalizer, microphone and headphone settings."
+"Each profile stores effects, equalizer, microphone input and headphone "
+"settings. The voice effects do not change."
 
 #: ae5control/ui/pages.py:151
 msgid "Hay algo que impide que suene bien"
@@ -944,11 +946,12 @@ msgstr "VoiceFX"
 
 #: ae5control/ui/pages.py:377
 msgid ""
-"Guarda y recupera de golpe efectos, ecualizador, micrófono y ajustes de "
-"auriculares, y elige qué se carga al iniciar el sistema."
+"Guarda y recupera de golpe efectos, ecualizador, entrada del micrófono y "
+"ajustes de auriculares (los efectos de voz no), y elige qué se carga al "
+"iniciar el sistema."
 msgstr ""
-"Save and restore effects, equalizer, microphone and headphone settings in one"
-" go, and choose what is loaded at startup."
+"Save and restore effects, equalizer, microphone input and headphone settings "
+"in one go (not the voice effects), and choose what is loaded at startup."
 
 #: ae5control/ui/pages.py:380
 msgid "Nuevo perfil"
@@ -1727,5 +1730,5 @@ msgid "No se pudo hacer la prueba: {err}"
 msgstr "The test could not be done: {err}"
 
 #: ae5control/ui/pages.py
-msgid "Los perfiles no lo cambian: sigue como lo dejes."
-msgstr "Profiles do not change it: it stays as you leave it."
+msgid "Los perfiles no los cambian: siguen como los dejes."
+msgstr "Profiles do not change them: they stay as you leave them."

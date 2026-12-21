@@ -109,13 +109,15 @@ def load_startup(card, cfg, pending=None):
             failed = profiles.apply(card, name)
         except (OSError, ValueError):
             return _("no se encuentra el perfil «{name}»").format(name=name)
-        # «Enable InFX» no va en los perfiles: se repone como se dejó.
+        # Los efectos de voz no van en los perfiles: se reponen como se dejaron.
         try:
-            v = json.loads(last_state_file().read_text()).get(infx.NAME)
+            last = json.loads(last_state_file().read_text())
         except (OSError, ValueError):
-            v = None
-        if v is not None and not card.set(infx.NAME, v):
-            pending[infx.NAME] = v
+            last = {}
+        for n in [infx.NAME] + [k for k in profiles.NOT_IN_PROFILES if k != infx.NAME]:
+            v = last.get(n)
+            if v is not None and not card.set(n, v) and n == infx.NAME:
+                pending[n] = v
         cfg["active_profile"] = name
         config.save(cfg)
         return _("perfil «{name}»").format(name=name) + (_(" ({n} controles fallaron)").format(n=len(failed)) if failed else "")

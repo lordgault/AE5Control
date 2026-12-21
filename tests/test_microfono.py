@@ -35,12 +35,14 @@ class Microfono(unittest.TestCase):
         profiles.apply(self.card, "viejo")
         self.assertEqual(self.card.get(VOICEFX), "Neutral")   # el True no se aplica
 
-    def test_perfil_guarda_la_voz(self):
+    def test_perfil_no_toca_la_voz(self):
+        # Desde la 0.8.10 los efectos de voz no van en los perfiles (petición del usuario).
         self.card.set(VOICEFX, "Orc")
         profiles.save(self.card, "orco")
-        self.card.set(VOICEFX, "Neutral")
+        self.assertNotIn(VOICEFX, profiles.load("orco")["controls"])
+        self.card.set(VOICEFX, "Robot")
         profiles.apply(self.card, "orco")
-        self.assertEqual(self.card.get(VOICEFX), "Orc")
+        self.assertEqual(self.card.get(VOICEFX), "Robot")
 
     def test_prueba_del_micro_simulada(self):
         from ae5control import mictest

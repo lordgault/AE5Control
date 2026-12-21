@@ -32,8 +32,12 @@ PROFILE_CONTROLS = [
 
 # Controles que están en PROFILE_CONTROLS (para «Lo último que dejé») pero que
 # un perfil no guarda ni cambia: siguen como los deje el usuario al cambiar de
-# perfil. «Enable InFX» por petición del usuario (21-12-2026, versión 0.8.10).
-NOT_IN_PROFILES = {"Enable InFX Capture Switch"}
+# perfil. Los efectos de voz, por petición del usuario (21-12-2026, versión 0.8.10).
+NOT_IN_PROFILES = {
+    "Enable InFX Capture Switch", "FX: Noise Reduction Capture Switch", "FX: Voice Focus Capture Switch",
+    "Wedge Angle Capture Volume", "FX: Mic SVM Capture Switch", "SVM Level Capture Volume",
+    "VoiceFX Capture Switch",
+}
 
 
 def folder():

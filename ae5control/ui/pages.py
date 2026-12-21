@@ -129,7 +129,7 @@ class Inicio(Page):
         self.out_scale.connect("value-changed", self._vol_changed, "sink")
         self.in_scale.connect("value-changed", self._vol_changed, "source")
 
-        self.prof_group = self.add(group(_("Perfiles rápidos para AE-5"), _("Cada perfil guarda efectos, ecualizador, micrófono y ajustes de auriculares.")))
+        self.prof_group = self.add(group(_("Perfiles rápidos para AE-5"), _("Cada perfil guarda efectos, ecualizador, entrada del micrófono y ajustes de auriculares. Los efectos de voz no cambian.")))
         self.soft_groups = []
         self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, column_spacing=8, row_spacing=8)
         self.prof_group.add(self.flow)
@@ -431,9 +431,8 @@ class Microfono(Page):
         self.bind(ComboRow(self.card, C.MIC_BOOST, _("Ganancia del micrófono"), _("Mic Boost")), g)
         self.bind(ScaleRow(self.card, "Capture Volume", _("Volumen de captura"), fmt=pct), g)
         self.bind(SwitchRow(self.card, "What U Hear Capture Switch", _("Grabar lo que suena"), _("What U Hear")), g)
-        g = self.add(group(_("Efectos de voz")))
-        self.bind(SwitchRow(self.card, "Enable InFX Capture Switch", _("Efectos de entrada activados"),
-                             _("Los perfiles no lo cambian: sigue como lo dejes.")), g)
+        g = self.add(group(_("Efectos de voz"), _("Los perfiles no los cambian: siguen como los dejes.")))
+        self.bind(SwitchRow(self.card, "Enable InFX Capture Switch", _("Efectos de entrada activados")), g)
         self.bind(SwitchRow(self.card, "FX: Noise Reduction Capture Switch", _("Reducción de ruido"), _("Noise Reduction")), g)
         self.bind(SwitchRow(self.card, "FX: Voice Focus Capture Switch", _("Enfoque de voz"), _("Voice Focus")), g)
         self.bind(ScaleRow(self.card, "Wedge Angle Capture Volume", _("Ángulo del enfoque"), _("Wedge Angle"), lambda v, ci: f"{v}°"), g)
@@ -485,7 +484,7 @@ class Microfono(Page):
 class Perfiles(Page):
     icon = "view-grid-symbolic"
     title = _("Perfiles")
-    subtitle = _("Guarda y recupera de golpe efectos, ecualizador, micrófono y ajustes de auriculares, y elige qué se carga al iniciar el sistema.")
+    subtitle = _("Guarda y recupera de golpe efectos, ecualizador, entrada del micrófono y ajustes de auriculares (los efectos de voz no), y elige qué se carga al iniciar el sistema.")
 
     def build(self):
         g = self.add(group(_("Nuevo perfil")))
