@@ -16,6 +16,11 @@ OLD_AUTOSTART = Path.home() / ".config" / "autostart" / "ae5-auriculares.desktop
 AUTOSTART_DIR = Path.home() / ".config" / "autostart"
 KEEPER_AUTOSTART = AUTOSTART_DIR / f"{APP_ID}.Keeper.desktop"
 
+# Reposición de ALSA al arrancar (paquete alsa-utils de Ubuntu). Registro, Entradas 64 y 65.
+ALSA_STATE_FILE = "/var/lib/alsa/asound.state"
+ALSA_STATE_BACKUP = "/var/lib/alsa/asound.state.ae5-control.bak"
+ALSA_SERVICES = ("alsa-restore.service", "alsa-state.service")
+
 # Subsistemas PCI conocidos de la AE-5 / AE-5 Plus (driver ca0132).
 AE5_SUBSYSTEMS = {"1102:0191": "AE-5 Plus", "1102:0051": "AE-5"}
 
@@ -164,3 +169,24 @@ def list_cards():
     for m in re.finditer(r"^\s*(\d+) \[(\S+)\s*\]: .+? - (.*)$", text, re.M):
         out.append({"index": int(m.group(1)), "id": m.group(2), "name": m.group(3).strip()})
     return out
+
+
+def _unit_active(unit):
+    """True si la unidad de systemd existe y no está enmascarada."""
+    code, out, _e = run(["systemctl", "is-enabled", unit], timeout=10)
+    word = out.strip()
+    return bool(word) and word not in ("masked", "masked-runtime", "not-found")
+
+
+def ubuntu_restores_alsa():
+    """True si Ubuntu repondrá los ajustes guardados de las tarjetas en el
+    próximo arranque: hay archivo guardado (lo repone también la regla de udev,
+    no solo el servicio) o el servicio lo volverá a guardar al apagar."""
+    if simulated():
+        return os.environ.get("AE5_SIMULAR_REPOSICION") == "1"
+    if packaging() == "flatpak":
+        code, _o, _e = run(["test", "-e", ALSA_STATE_FILE], timeout=10)
+        exists = code == 0
+    else:
+        exists = os.path.exists(ALSA_STATE_FILE)
+    return exists or any(_unit_active(u) for u in ALSA_SERVICES)

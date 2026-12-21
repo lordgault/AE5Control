@@ -179,7 +179,7 @@ class Inicio(Page):
         tile(_("Firmware / DSP"), bool(st.firmware), (st.firmware or _("No encontrado")), "linux-firmware")
         tile(_("Salida principal"), st.front_on, _("Activada ✓") if st.front_on else _("Silenciada ✗"),
              _("«Front» en el driver: la toma trasera de la tarjeta"))
-        ok_out = st.auto_detect
+        ok_out = st.outputs_ok
         tile(_("Ajustes de salida"), ok_out, (_("Aplicados ✓") if ok_out else _("Restablecidos ✗")),
              f"Output Select: {OUTPUT_LABELS.get(st.output_select, st.output_select or '?')}")
 

@@ -115,6 +115,46 @@ class LineoutRoute(Fix):
         return False, _("Abre Configuración → Sonido a mano.")
 
 
+_NO_RESTORE_SCRIPT = (
+    f"systemctl mask {' '.join(system.ALSA_SERVICES)} && "
+    f"if [ -e {system.ALSA_STATE_FILE} ]; then mv -f {system.ALSA_STATE_FILE} {system.ALSA_STATE_BACKUP}; fi")
+_RESTORE_SCRIPT = (
+    f"systemctl unmask {' '.join(system.ALSA_SERVICES)} && "
+    f"if [ -e {system.ALSA_STATE_BACKUP} ] && [ ! -e {system.ALSA_STATE_FILE} ]; then "
+    f"mv {system.ALSA_STATE_BACKUP} {system.ALSA_STATE_FILE}; fi")
+
+
+class NoAlsaRestore(Fix):
+    id = "no-alsa-restore"
+    title = _("Que Ubuntu no reponga los ajustes al arrancar")
+    why = _("Ubuntu guarda al apagar los ajustes internos de las tarjetas y los vuelve a poner al arrancar, cuando no "
+            "suena nada. Si entre ellos cambia los efectos del micrófono de la AE-5 («Enable InFX»), la tarjeta silba "
+            "o se queda muda hasta reiniciar (comprobado el 21-12-2026). Apaga los servicios alsa-restore y "
+            "alsa-state y aparta el archivo /var/lib/alsa/asound.state sin borrarlo. Tus ajustes de la AE-5 los "
+            "repone AE-5 Control; los volúmenes de GNOME no cambian.")
+    needs_root = True
+
+    def needed(self):
+        return self.status.ubuntu_restore
+
+    @staticmethod
+    def manual_command():
+        return f"sudo sh -c '{_NO_RESTORE_SCRIPT}'"
+
+    def apply(self):
+        code, _o, err = system.run(["pkexec", "/bin/sh", "-c", _NO_RESTORE_SCRIPT], timeout=120)
+        if code == 0:
+            return True, _("Hecho. Desde el próximo arranque Ubuntu no repone los ajustes de las tarjetas.")
+        why = _("Cancelado o sin permiso") if code in (126, 127) else (err.strip() or _("Error {code}").format(code=code))
+        return False, _("{why}. También puedes copiar en la terminal: {cmd}").format(why=why, cmd=self.manual_command())
+
+    def undo(self):
+        code, _o, err = system.run(["pkexec", "/bin/sh", "-c", _RESTORE_SCRIPT], timeout=120)
+        if code == 0:
+            return True, _("Deshecho: Ubuntu vuelve a guardar y reponer los ajustes de las tarjetas.")
+        return False, _("No se pudo deshacer. Copia en la terminal: {cmd}").format(cmd=f"sudo sh -c '{_RESTORE_SCRIPT}'")
+
+
 def keeper_exec():
     pk = system.packaging()
     if pk == "flatpak":
@@ -226,7 +266,7 @@ class Surround90(Fix):
         return ok, _("Vueltos a 0 y silenciados.")
 
 
-ALL = (ForceModel, FrontOn, LineoutRoute, Keeper, MicBoost30, Surround90)
+ALL = (ForceModel, FrontOn, LineoutRoute, NoAlsaRestore, Keeper, MicBoost30, Surround90)
 
 
 def build(card, status):

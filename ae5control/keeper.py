@@ -23,8 +23,8 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-from . import config, pipewire, profiles, softfx, spdif, system
-from .card import Card, OUTPUT_SELECT, AUTO_DETECT, MIC_BOOST
+from . import config, infx, pipewire, profiles, softfx, spdif, system
+from .card import Card, OUTPUT_SELECT, AUTO_DETECT, MIC_BOOST, outputs_ok
 from .i18n import _
 
 INTERVAL = 2
@@ -95,8 +95,11 @@ def apply_outputs(card, cfg):
         card.set(AUTO_DETECT, True)
 
 
-def load_startup(card, cfg):
-    """Carga las opciones de sonido elegidas para el inicio. Devuelve un texto."""
+def load_startup(card, cfg, pending=None):
+    """Carga las opciones de sonido elegidas para el inicio. Devuelve un texto.
+    Si «Enable InFX» no se pudo cambiar (no se consiguió poner en marcha la
+    salida), su valor queda en `pending` para volver a intentarlo."""
+    pending = {} if pending is None else pending
     what = cfg.get("startup_load", "last")
     if what == "none":
         return _("sin cambios")
@@ -104,6 +107,8 @@ def load_startup(card, cfg):
         name = what[len("profile:"):]
         try:
             failed = profiles.apply(card, name)
+            if infx.NAME in failed:
+                pending[infx.NAME] = profiles.load(name)["controls"][infx.NAME]
         except (OSError, ValueError):
             return _("no se encuentra el perfil «{name}»").format(name=name)
         cfg["active_profile"] = name
@@ -114,8 +119,8 @@ def load_startup(card, cfg):
     except (OSError, ValueError):
         return _("no hay estado guardado todavía")
     for n, v in data.items():
-        if v is not None:
-            card.set(n, v)
+        if v is not None and not card.set(n, v) and n == infx.NAME:
+            pending[n] = v
     return _("lo último que se dejó")
 
 
@@ -149,6 +154,8 @@ class Keeper:
         self.tick = 0
         self.tray = None
         self.first_start = True     # la ventana se abre solo en el primer arranque, no al volver la tarjeta
+        self.pending = {}           # controles que no se pudieron poner al iniciar (solo «Enable InFX»)
+        self.pending_tries = 0
         self.loop = GLib.MainLoop()
 
     # ----- tarjeta -----
@@ -165,9 +172,18 @@ class Keeper:
                 self.first = False
                 GLib.timeout_add_seconds(3, self._initial)  # dejar que PipeWire termine de arrancar
                 return True
-            if cfg.get("auto_detect", True) and self.card.has(AUTO_DETECT) and not self.card.get(AUTO_DETECT, True):
+            if not outputs_ok(self.card, cfg):
                 apply_outputs(self.card, cfg)
                 log(_("PipeWire había restablecido los ajustes: vueltos a poner."))
+            if self.pending and self.tick % 5 == 0:
+                self.pending_tries += 1
+                for n, v in list(self.pending.items()):
+                    if self.card.set(n, v):
+                        del self.pending[n]
+                        log(_("«{name}» puesto.").format(name=n))
+                if self.pending and self.pending_tries >= 6:
+                    log(_("No se pudo poner «{name}» sin riesgo: se deja como está.").format(name=", ".join(self.pending)))
+                    self.pending = {}
             if self.tick % 5 == 0:
                 self.spdif_node = spdif.ensure(self.card.index, getattr(self, "spdif_node", None))
             if self.tick % 5 == 0 and softfx.ensure_running(self.card.index):
@@ -175,7 +191,7 @@ class Keeper:
                 if self.tray:
                     self.tray.refresh_menu()
             self.tick += 1
-            if self.tick * INTERVAL >= SNAPSHOT_EVERY:
+            if self.tick * INTERVAL >= SNAPSHOT_EVERY and not self.pending:
                 self.tick = 0
                 snap = profiles.capture(self.card)
                 if snap != self.last_snapshot:
@@ -193,7 +209,7 @@ class Keeper:
         apply_outputs(self.card, cfg)
         if cfg.get("keeper_mic_boost"):
             self.card.set(MIC_BOOST, cfg["keeper_mic_boost"])
-        log(_("Inicio: ajustes de salida aplicados; opciones de sonido: ") + load_startup(self.card, cfg) + ".")
+        log(_("Inicio: ajustes de salida aplicados; opciones de sonido: ") + load_startup(self.card, cfg, self.pending) + ".")
         if cfg.get("startup_window") and self.first_start:
             open_window()
         self.first_start = False

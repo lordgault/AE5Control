@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """La tarjeta AE-5: abre sus controles y resume su estado."""
 
-from . import alsa, system, pipewire
+from . import alsa, infx, system, pipewire
 from .i18n import _
 
 # Nombres de controles (los mismos que da `amixer -c N controls`).
@@ -11,6 +11,7 @@ FRONT_SW = "Front Playback Switch"
 HP_GAIN = "AE-5: Headphone Gain"
 SOUND_FILTER = "AE-5: Sound Filter"
 MIC_BOOST = "Mic Boost Capture Switch"
+HP_JACK = "Headphone Jack"
 AE5_CONTROLS = (HP_GAIN, SOUND_FILTER)
 
 
@@ -56,6 +57,9 @@ class Card:
         if not self.has(name):
             return False
         try:
+            if name == infx.NAME:
+                # Cambiarlo con la salida parada estropea la tarjeta (Registro, Entrada 65).
+                return infx.set_safely(self, value, lambda v: self.mixer.set(name, v))
             self.mixer.set(name, value)
             return True
         except alsa.AlsaError:
@@ -84,6 +88,33 @@ class Card:
         return all(self.has(n) for n in AE5_CONTROLS)
 
 
+def expected_output(card, cfg):
+    """Valor de «Output Select» que debería tener la tarjeta según la
+    configuración, o None si no se puede saber.
+
+    Con «Cambiar solo al enchufar» encendido, el driver elige la salida según
+    lo que esté enchufado; por eso solo se da por mala si contradice a la vez
+    la configuración y la toma de auriculares (p. ej. «Altavoces» con los
+    auriculares enchufados y la configuración en «Auriculares»), que es lo que
+    pasa al reiniciar WirePlumber (Registro, Entrada 63)."""
+    if not card.has(OUTPUT_SELECT):
+        return None
+    mode = cfg.get("output_mode") or "Headphone"
+    if cfg.get("auto_detect", True) and card.has(HP_JACK):
+        jack = bool(card.get(HP_JACK, False))
+        if jack != (mode == "Headphone"):
+            return None
+    return mode
+
+
+def outputs_ok(card, cfg):
+    """True si «Output Select» y la detección de auriculares están como dice la configuración."""
+    if cfg.get("auto_detect", True) and card.has(AUTO_DETECT) and not card.get(AUTO_DETECT, False):
+        return False
+    want = expected_output(card, cfg)
+    return want is None or card.get(OUTPUT_SELECT) == want
+
+
 class Status:
     """Fotografía del estado para Inicio y Diagnóstico."""
 
@@ -98,6 +129,9 @@ class Status:
         self.output_select = card.get(OUTPUT_SELECT, "")
         self.auto_detect = bool(card.get(AUTO_DETECT, False))
         self.pw = pipewire.state(card.index) if card.ok else pipewire.PwState()
+        from . import config
+        self.outputs_ok = outputs_ok(card, config.load()) if card.ok else False
+        self.ubuntu_restore = system.ubuntu_restores_alsa()
 
     def problems(self):
         """Lista de (gravedad, texto). gravedad: 'error' o 'aviso'."""
@@ -113,6 +147,14 @@ class Status:
             out.append(("aviso", _("No se encuentra el firmware ctefx (paquete linux-firmware).")))
         if not self.front_on:
             out.append(("error", _("La salida principal («Front» en el driver, que es la toma trasera) está silenciada: la tarjeta no suena.")))
+        if not self.outputs_ok and not (self.pw.ok and self.pw.digital):
+            out.append(("aviso", _("La salida activa o la detección de auriculares no están como las elegiste en Salidas "
+                                   "(suele pasar al reiniciar el sonido). El guardián las repone en unos segundos; "
+                                   "si no está en marcha, elígelas en Salidas.")))
+        if self.ubuntu_restore:
+            out.append(("aviso", _("Ubuntu repone al arrancar los ajustes guardados de las tarjetas. Si al hacerlo cambia "
+                                   "los efectos del micrófono de la AE-5, la tarjeta silba hasta reiniciar. "
+                                   "Abre el asistente y aplica «Que Ubuntu no reponga los ajustes al arrancar».")))
         if self.pw.ok and self.pw.digital:
             out.append(("aviso", _("La salida óptica está activa (Salidas → Salida óptica): las tomas analógicas, "
                                    "como la de auriculares, no suenan.")))
@@ -137,7 +179,8 @@ class Status:
             _("Subsistema PCI: {s}").format(s=self.subsystem or "?"),
             _("Modelo AE-5 activo: {a} · forzado: {f}").format(a=self.ae5_model, f=self.model_forced),
             _("Firmware: {f}").format(f=self.firmware or _("no encontrado")),
-            f"Front: {self.front_on} · Output Select: {self.output_select} · Auto Detect: {self.auto_detect}",
+            f"Front: {self.front_on} · Output Select: {self.output_select} · Auto Detect: {self.auto_detect} · OK: {self.outputs_ok}",
+            _("Ubuntu repone los ajustes de ALSA al arrancar: {r}").format(r=self.ubuntu_restore),
             _("PipeWire: dispositivo {d} · salida {s} · perfil {p} · rutas {r} · predeterminada {x}").format(
                 d=self.pw.device_id, s=self.pw.sink_name, p=self.pw.profile, r=self.pw.routes, x=self.pw.default_sink),
             _("Problemas:"),
