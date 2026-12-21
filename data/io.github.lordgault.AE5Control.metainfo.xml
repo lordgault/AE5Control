@@ -55,8 +55,8 @@
   <releases>
     <release version="0.8.15-beta" date="2026-12-21" type="development">
       <description>
-        <p>The tray menu now marks the profile chosen from the window (it kept marking the previous one). New warning on the Microphone page: with "Record what you hear" on, the microphone voice may sound metallic (found by the user).</p>
-        <p xml:lang="es">El menú de la bandeja marca ya el perfil elegido desde la ventana (seguía marcando el anterior). Aviso nuevo en Micrófono: con «Grabar lo que suena» encendido, la voz del micrófono puede sonar metálica (lo encontró el usuario).</p>
+        <p>The tray menu now marks the profile chosen from the window (it kept marking the previous one). New warning on the Microphone page: with "Record what you hear" on, the microphone voice may sound metallic (found by the user). Profiles no longer change the microphone gain.</p>
+        <p xml:lang="es">El menú de la bandeja marca ya el perfil elegido desde la ventana (seguía marcando el anterior). Aviso nuevo en Micrófono: con «Grabar lo que suena» encendido, la voz del micrófono puede sonar metálica (lo encontró el usuario). Los perfiles ya no cambian la ganancia del micrófono.</p>
       </description>
     </release>
     <release version="0.8.10-beta" date="2026-12-21" type="development">
