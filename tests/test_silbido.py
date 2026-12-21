@@ -147,6 +147,19 @@ class EnableInFX(unittest.TestCase):
             self.assertTrue(infx.reset(self.card))
         self.assertEqual(orden, [(INFX, False), (INFX, True)])
 
+    def test_cambio_en_el_chip_reinicia_infx_una_vez(self):
+        from gi.repository import GLib
+        self.card.mixer.set(INFX, True)
+        with mock.patch.object(system, "simulated", return_value=False), \
+             mock.patch.object(C.Card, "INFX_RESET_DELAY_MS", 50), \
+             mock.patch.object(infx, "reset") as reset:
+            for v in (3, 4, 5):     # como al mover un deslizador
+                self.card.set("EQ Band0 Playback Volume", v)
+            loop = GLib.MainLoop()
+            GLib.timeout_add(300, loop.quit)
+            loop.run()
+        self.assertEqual(reset.call_count, 1)
+
     def test_sin_pw_cat_no_se_toca(self):
         with mock.patch.object(system, "simulated", return_value=False), \
              mock.patch.object(infx, "playback_running", return_value=False), \

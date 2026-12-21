@@ -128,9 +128,12 @@ def _wait(running, card_index, p):
 
 def reset(card):
     """Si «Enable InFX» está encendido, lo apaga y lo vuelve a encender con la
-    salida y el micro en marcha. Se hace al arrancar el guardián: el usuario vio
-    la voz metálica al arrancar con el interruptor ya encendido (21-12-2026,
-    Registro, Entrada 69), y apagarlo y encenderlo lo arregla."""
+    salida y el micro en marcha. Se hace al arrancar el guardián, tras cargar
+    un perfil y poco después de cambiar cualquier control de la tarjeta: en
+    todos esos casos el usuario oyó la voz metálica (21-12-2026, Registro,
+    Entrada 69), y apagarlo y encenderlo lo arregla."""
+    if hasattr(card, "cancel_infx_reset"):
+        card.cancel_infx_reset()
     if not bool(card.get(NAME, False)):
         return True
     return set_safely(card, True, lambda v: None, name="reset", force=True)
