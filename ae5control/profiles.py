@@ -30,6 +30,11 @@ PROFILE_CONTROLS = [
     "Bass Redirection", "Bass Redirection Crossover",
 ]
 
+# Controles que están en PROFILE_CONTROLS (para «Lo último que dejé») pero que
+# un perfil no guarda ni cambia: siguen como los deje el usuario al cambiar de
+# perfil. «Enable InFX» por petición del usuario (21-12-2026, versión 0.8.10).
+NOT_IN_PROFILES = {"Enable InFX Capture Switch"}
+
 
 def folder():
     d = config.config_dir() / "perfiles"
@@ -53,11 +58,13 @@ def list_profiles():
 
 
 def capture(card):
+    """Todos los controles, para «Lo último que dejé»."""
     return {n: card.get(n) for n in PROFILE_CONTROLS if card.has(n)}
 
 
 def save(card, name):
-    data = {"name": name, "version": 1, "controls": capture(card)}
+    ctrls = {n: v for n, v in capture(card).items() if n not in NOT_IN_PROFILES}
+    data = {"name": name, "version": 1, "controls": ctrls}
     _file(name).write_text(json.dumps(data, indent=2, ensure_ascii=False))
 
 
@@ -77,8 +84,9 @@ def _fits(card, name, value):
 
 def apply(card, name):
     data = load(name)
+    # Los perfiles guardados antes de la 0.8.10 pueden llevar «Enable InFX»: se ignora.
     failed = [n for n, v in data.get("controls", {}).items()
-              if v is not None and _fits(card, n, v) and not card.set(n, v)]
+              if v is not None and n not in NOT_IN_PROFILES and _fits(card, n, v) and not card.set(n, v)]
     return failed
 
 

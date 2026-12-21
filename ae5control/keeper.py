@@ -107,10 +107,15 @@ def load_startup(card, cfg, pending=None):
         name = what[len("profile:"):]
         try:
             failed = profiles.apply(card, name)
-            if infx.NAME in failed:
-                pending[infx.NAME] = profiles.load(name)["controls"][infx.NAME]
         except (OSError, ValueError):
             return _("no se encuentra el perfil «{name}»").format(name=name)
+        # «Enable InFX» no va en los perfiles: se repone como se dejó.
+        try:
+            v = json.loads(last_state_file().read_text()).get(infx.NAME)
+        except (OSError, ValueError):
+            v = None
+        if v is not None and not card.set(infx.NAME, v):
+            pending[infx.NAME] = v
         cfg["active_profile"] = name
         config.save(cfg)
         return _("perfil «{name}»").format(name=name) + (_(" ({n} controles fallaron)").format(n=len(failed)) if failed else "")

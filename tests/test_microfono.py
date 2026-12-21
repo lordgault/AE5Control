@@ -48,6 +48,21 @@ class Microfono(unittest.TestCase):
         mictest.run(self.card.index, fases.append)
         self.assertEqual(fases, ["record", "play", "done"])
 
+    def test_infx_no_cambia_con_perfiles(self):
+        infx = "Enable InFX Capture Switch"
+        self.card.set(infx, False)
+        profiles.save(self.card, "sin_infx")
+        self.assertNotIn(infx, profiles.load("sin_infx")["controls"])
+        self.card.set(infx, True)
+        profiles.apply(self.card, "sin_infx")
+        self.assertTrue(self.card.get(infx))
+        # perfil antiguo (antes de la 0.8.10) que sí lo guardaba
+        profiles._file("antiguo").write_text(json.dumps(
+            {"name": "antiguo", "version": 1, "controls": {infx: False}}))
+        profiles.apply(self.card, "antiguo")
+        self.assertTrue(self.card.get(infx))
+        self.assertIn(infx, profiles.capture(self.card))   # «Lo último» sí lo guarda
+
 
 if __name__ == "__main__":
     unittest.main()

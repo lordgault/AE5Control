@@ -1725,3 +1725,7 @@ msgstr "Done. Change an effect and test again."
 #: ae5control/ui/pages.py
 msgid "No se pudo hacer la prueba: {err}"
 msgstr "The test could not be done: {err}"
+
+#: ae5control/ui/pages.py
+msgid "Los perfiles no lo cambian: sigue como lo dejes."
+msgstr "Profiles do not change it: it stays as you leave it."

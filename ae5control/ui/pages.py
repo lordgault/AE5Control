@@ -432,7 +432,8 @@ class Microfono(Page):
         self.bind(ScaleRow(self.card, "Capture Volume", _("Volumen de captura"), fmt=pct), g)
         self.bind(SwitchRow(self.card, "What U Hear Capture Switch", _("Grabar lo que suena"), _("What U Hear")), g)
         g = self.add(group(_("Efectos de voz"), untested=True))
-        self.bind(SwitchRow(self.card, "Enable InFX Capture Switch", _("Efectos de entrada activados")), g)
+        self.bind(SwitchRow(self.card, "Enable InFX Capture Switch", _("Efectos de entrada activados"),
+                             _("Los perfiles no lo cambian: sigue como lo dejes.")), g)
         self.bind(SwitchRow(self.card, "FX: Noise Reduction Capture Switch", _("Reducción de ruido"), _("Noise Reduction")), g)
         self.bind(SwitchRow(self.card, "FX: Voice Focus Capture Switch", _("Enfoque de voz"), _("Voice Focus")), g)
         self.bind(ScaleRow(self.card, "Wedge Angle Capture Volume", _("Ángulo del enfoque"), _("Wedge Angle"), lambda v, ci: f"{v}°"), g)
