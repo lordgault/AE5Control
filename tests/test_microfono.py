@@ -42,6 +42,12 @@ class Microfono(unittest.TestCase):
         profiles.apply(self.card, "orco")
         self.assertEqual(self.card.get(VOICEFX), "Orc")
 
+    def test_prueba_del_micro_simulada(self):
+        from ae5control import mictest
+        fases = []
+        mictest.run(self.card.index, fases.append)
+        self.assertEqual(fases, ["record", "play", "done"])
+
 
 if __name__ == "__main__":
     unittest.main()

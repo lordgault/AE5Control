@@ -442,6 +442,43 @@ class Microfono(Page):
         # nombre acabe en «Switch» (ca0132.c, ca0132_voicefx_info).
         self.bind(ComboRow(self.card, "VoiceFX Capture Switch", _("Cambio de voz"), _("VoiceFX"),
                            VOICEFX_LABELS), g)
+        self._build_test()
+
+    def _build_test(self):
+        from .. import mictest
+        g = self.add(group(_("Probar el micrófono"),
+                           _("Graba {n} segundos de la AE-5 y los reproduce por su salida, para oír cómo queda "
+                             "tu voz con los efectos de arriba. La grabación no se guarda.").format(n=mictest.SECONDS)))
+        self.test_row = Adw.ActionRow(title=_("Grabar y escuchar"), subtitle=_("Habla al pulsar."))
+        self.test_btn = Gtk.Button(label=_("Probar"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
+        self.test_btn.connect("clicked", self._test)
+        self.test_row.add_suffix(self.test_btn)
+        if not mictest.available():
+            self.test_btn.set_sensitive(False)
+            self.test_row.set_subtitle(_("Hacen falta pw-record y pw-play (vienen con PipeWire)."))
+        g.add(self.test_row)
+
+    def _test(self, *_a):
+        import threading
+        from .. import mictest
+        texts = {"record": _("Grabando… habla ahora."), "play": _("Reproduciendo lo grabado…"),
+                 "done": _("Hecho. Cambia un efecto y vuelve a probar.")}
+
+        def phase(ph):
+            def ui():
+                if ph.startswith("error:"):
+                    self.test_row.set_subtitle(_("No se pudo hacer la prueba: {err}").format(err=ph[6:]))
+                else:
+                    self.test_row.set_subtitle(texts.get(ph, ph))
+                if ph == "done" or ph.startswith("error:"):
+                    self.test_btn.set_sensitive(True)
+                return False
+            GLib.idle_add(ui)
+
+        if not self.card.ok:
+            return
+        self.test_btn.set_sensitive(False)
+        threading.Thread(target=mictest.run, args=(self.card.index, phase), daemon=True).start()
 
 
 class Perfiles(Page):
