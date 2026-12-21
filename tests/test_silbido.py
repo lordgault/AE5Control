@@ -99,6 +99,18 @@ class EnableInFX(unittest.TestCase):
         self.assertEqual(self.writes, [])
         self.assertTrue(proc.stopped)
 
+    def test_efectos_de_voz_con_infx_encendido(self):
+        nr = "FX: Noise Reduction Capture Switch"
+        self.card.mixer.set(INFX, False)
+        self.assertFalse(infx.needs_care(self.card, nr))
+        self.card.mixer.set(INFX, True)
+        self.assertTrue(infx.needs_care(self.card, nr))
+        self.assertTrue(infx.needs_care(self.card, "VoiceFX Capture Switch"))
+        self.assertFalse(infx.needs_care(self.card, "Wedge Angle Capture Volume"))
+        with mock.patch.object(infx, "set_safely", return_value=True) as safe:
+            self.assertTrue(self.card.set(nr, True))
+        self.assertEqual(safe.call_args[0][3], nr)
+
     def test_sin_pw_cat_no_se_toca(self):
         with mock.patch.object(system, "simulated", return_value=False), \
              mock.patch.object(infx, "playback_running", return_value=False), \

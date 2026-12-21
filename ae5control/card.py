@@ -57,9 +57,10 @@ class Card:
         if not self.has(name):
             return False
         try:
-            if name == infx.NAME:
-                # Cambiarlo con la salida parada estropea la tarjeta (Registro, Entrada 65).
-                return infx.set_safely(self, value, lambda v: self.mixer.set(name, v))
+            if infx.needs_care(self, name):
+                # Con la salida parada estropea la tarjeta (Registro, Entrada 65);
+                # con el micro parado, la voz queda metálica (Entrada 69).
+                return infx.set_safely(self, value, lambda v: self.mixer.set(name, v), name)
             self.mixer.set(name, value)
             return True
         except alsa.AlsaError:

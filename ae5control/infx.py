@@ -25,6 +25,15 @@ import time
 from . import system
 
 NAME = "Enable InFX Capture Switch"
+# Efectos de voz: con «Enable InFX» encendido, cambiarlos con el micro parado
+# también deja la voz metálica (probado el 21-12-2026, Registro, Entrada 69).
+VOICE_FX = ("FX: Noise Reduction Capture Switch", "FX: Voice Focus Capture Switch",
+            "FX: Mic SVM Capture Switch", "VoiceFX Capture Switch")
+
+
+def needs_care(card, name):
+    """¿Hay que cambiar este control con la salida y el micro en marcha?"""
+    return name == NAME or (name in VOICE_FX and bool(card.get(NAME, False)))
 WAIT_RUNNING = 3.0     # segundos como máximo para que la salida arranque
 SETTLE = 0.3           # margen antes y después del cambio
 
@@ -116,11 +125,12 @@ def _wait(running, card_index, p):
     return True
 
 
-def set_safely(card, value, write):
-    """Cambia «Enable InFX» con la salida y el micro en marcha. `write(value)`
-    hace la escritura en el control. Devuelve True si se cambió (o ya tenía
-    ese valor)."""
-    if bool(card.get(NAME, False)) == bool(value):
+def set_safely(card, value, write, name=NAME):
+    """Cambia «Enable InFX» (o un efecto de voz) con la salida y el micro en
+    marcha. `write(value)` hace la escritura en el control. Devuelve True si se
+    cambió (o ya tenía ese valor)."""
+    cur = card.get(name)
+    if cur == value or (isinstance(value, bool) and cur is not None and bool(cur) == value):
         return True
     if system.simulated():
         write(value)
