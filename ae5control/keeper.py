@@ -163,6 +163,7 @@ class Keeper:
         self.first_start = True     # la ventana se abre solo en el primer arranque, no al volver la tarjeta
         self.pending = {}           # controles que no se pudieron poner al iniciar (solo «Enable InFX»)
         self.pending_tries = 0
+        self.menu_sig = None
         self.loop = GLib.MainLoop()
 
     # ----- tarjeta -----
@@ -198,6 +199,14 @@ class Keeper:
                 log(_("Efectos por software en marcha."))
                 if self.tray:
                     self.tray.refresh_menu()
+            # El perfil puede cambiarse desde la ventana (otro proceso): si cambia
+            # lo que marca el menú, se rehace aunque los controles no cambien
+            # (versión 0.8.15; antes la bandeja seguía marcando el perfil anterior).
+            sig = self._menu_signature(cfg)
+            if sig != self.menu_sig:
+                self.menu_sig = sig
+                if self.tray:
+                    self.tray.refresh_menu()
             self.tick += 1
             if self.tick * INTERVAL >= SNAPSHOT_EVERY and not self.pending:
                 self.tick = 0
@@ -229,6 +238,11 @@ class Keeper:
         return False
 
     # ----- menú de la bandeja -----
+    def _menu_signature(self, cfg):
+        """Lo que decide las marcas del menú y no son controles de la tarjeta."""
+        return (cfg.get("active_profile", ""), json.dumps(cfg.get("soft_active") or {}, sort_keys=True),
+                tuple(profiles.list_profiles()), cfg.get("output_mode"))
+
     def menu(self):
         from .tray import MenuItem
         c = self.card

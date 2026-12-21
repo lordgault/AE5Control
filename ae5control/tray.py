@@ -155,6 +155,12 @@ class Tray:
         if self.bus:
             self.bus.emit_signal(None, MENU_PATH, "com.canonical.dbusmenu", "LayoutUpdated",
                                  GLib.Variant("(ui)", (self.revision, 0)))
+            # Como los números de los elementos no cambian, la extensión AppIndicator
+            # de GNOME puede quedarse con la marca vieja de un elemento («radio»).
+            # Se le mandan también sus propiedades nuevas (versión 0.8.15).
+            props = [(i, it.props()) for i, it in self.items.items() if i != 0]
+            self.bus.emit_signal(None, MENU_PATH, "com.canonical.dbusmenu", "ItemsPropertiesUpdated",
+                                 GLib.Variant("(a(ia{sv})a(ias))", (props, [])))
 
     def set_tooltip(self, text):
         self.tooltip = text
