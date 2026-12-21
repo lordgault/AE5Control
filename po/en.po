@@ -1732,3 +1732,9 @@ msgstr "The test could not be done: {err}"
 #: ae5control/ui/pages.py
 msgid "Los perfiles no los cambian: siguen como los dejes."
 msgstr "Profiles do not change them: they stay as you leave them."
+
+msgid "experimental"
+msgstr "experimental"
+
+msgid "Los perfiles no los cambian: siguen como los dejes. Si la voz suena metálica, apaga y vuelve a encender «Efectos de entrada activados»."
+msgstr "Profiles do not change them: they stay as you leave them. If your voice sounds metallic, turn «Input effects on» off and on again."
