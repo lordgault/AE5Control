@@ -8,7 +8,7 @@ cada control. No guarda los controles de salida que mantiene el guardián.
 import json
 import re
 
-from . import config
+from . import alsa, config
 from .i18n import _
 
 # Controles que entran en un perfil (si la tarjeta los tiene).
@@ -65,9 +65,20 @@ def load(name):
     return json.loads(_file(name).read_text())
 
 
+def _fits(card, name, value):
+    """Un sí/no guardado para un control que en la tarjeta es una lista no se
+    aplica: pasaba con «Cambio de voz» en los perfiles de la tarjeta simulada
+    hasta la 0.8.1 (True habría puesto la segunda voz de la lista)."""
+    if isinstance(value, bool) and card.has(name):
+        ci = card.info_of(name)
+        return ci is None or ci.type != alsa.TYPE_ENUMERATED
+    return True
+
+
 def apply(card, name):
     data = load(name)
-    failed = [n for n, v in data.get("controls", {}).items() if v is not None and not card.set(n, v)]
+    failed = [n for n, v in data.get("controls", {}).items()
+              if v is not None and _fits(card, n, v) and not card.set(n, v)]
     return failed
 
 

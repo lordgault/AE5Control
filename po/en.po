@@ -1585,3 +1585,59 @@ msgstr "No program is using the AE-5 bypassing PipeWire."
 #: ae5control/ui/pages.py
 msgid "Desde el Flatpak solo se pueden revisar las escenas de OBS Studio, no los demás programas."
 msgstr "From the Flatpak only OBS Studio scenes can be checked, not other programs."
+
+#: ae5control/ui/pages.py:18
+msgid "Ninguno (tu voz)"
+msgstr "None (your own voice)"
+
+#: ae5control/ui/pages.py:18
+msgid "De mujer a hombre"
+msgstr "Female to male"
+
+#: ae5control/ui/pages.py:18
+msgid "De hombre a mujer"
+msgstr "Male to female"
+
+#: ae5control/ui/pages.py:18
+msgid "Niño travieso"
+msgstr "Scrappy kid"
+
+#: ae5control/ui/pages.py:18
+msgid "Anciano"
+msgstr "Elderly"
+
+#: ae5control/ui/pages.py:18
+msgid "Orco"
+msgstr "Orc"
+
+#: ae5control/ui/pages.py:18
+msgid "Elfo"
+msgstr "Elf"
+
+#: ae5control/ui/pages.py:18
+msgid "Enano"
+msgstr "Dwarf"
+
+#: ae5control/ui/pages.py:18
+msgid "Alienígena bruto"
+msgstr "Alien brute"
+
+#: ae5control/ui/pages.py:18
+msgid "Robot"
+msgstr "Robot"
+
+#: ae5control/ui/pages.py:18
+msgid "Marine"
+msgstr "Marine"
+
+#: ae5control/ui/pages.py:18
+msgid "Emo"
+msgstr "Emo"
+
+#: ae5control/ui/pages.py:18
+msgid "Voz grave"
+msgstr "Deep voice"
+
+#: ae5control/ui/pages.py:18
+msgid "Duendecillo"
+msgstr "Munchkin"

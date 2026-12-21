@@ -1520,3 +1520,59 @@ msgstr ""
 #: ae5control/ui/pages.py
 msgid "sin ruta"
 msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Ninguno (tu voz)"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "De mujer a hombre"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "De hombre a mujer"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Niño travieso"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Anciano"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Orco"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Elfo"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Enano"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Alienígena bruto"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Robot"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Marine"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Emo"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Voz grave"
+msgstr ""
+
+#: ae5control/ui/pages.py:18
+msgid "Duendecillo"
+msgstr ""
