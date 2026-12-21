@@ -1681,3 +1681,7 @@ msgstr "“{name}” set."
 #: ae5control/keeper.py
 msgid "No se pudo poner «{name}» sin riesgo: se deja como está."
 msgstr "Could not set “{name}” safely: left as it is."
+
+#: ae5control/ui/app.py
+msgid "Sin salida ni entrada activas (actívalas en Configuración → Sonido):"
+msgstr "No active output or input (turn them on in Settings → Sound):"

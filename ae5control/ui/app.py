@@ -210,6 +210,13 @@ class App(Adw.Application):
             if not nodes:
                 box.append(Gtk.Label(label=_("PipeWire no muestra ninguna"), xalign=0, css_classes=["dim-label"]))
             box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
+        idle = pipewire.idle_devices()
+        if idle:
+            box.append(Gtk.Label(label=_("Sin salida ni entrada activas (actívalas en Configuración → Sonido):"),
+                                 xalign=0, wrap=True, max_width_chars=50, css_classes=["dim-label", "caption"]))
+            for name in idle:
+                box.append(Gtk.Label(label="· " + name, xalign=0, css_classes=["dim-label"]))
+            box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
         box.append(Gtk.Label(label=_("La tarjeta elegida pasa a ser la de Ubuntu. Las opciones propias de la AE-5\n"
                                    "siguen en sus páginas; con las demás tarjetas, los efectos están en «Efectos por software»."),
                              xalign=0, css_classes=["dim-label", "caption"]))

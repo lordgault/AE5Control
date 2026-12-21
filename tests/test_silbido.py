@@ -130,5 +130,22 @@ class ReposicionDeUbuntu(unittest.TestCase):
         self.assertIn("systemctl unmask", fixes._RESTORE_SCRIPT)
 
 
+class TarjetaSinSalida(unittest.TestCase):
+    def test_integrada_apagada(self):
+        import json
+        from ae5control import pipewire
+        dump = [
+            {"id": 52, "type": "PipeWire:Interface:Device", "info": {"props": {
+                "media.class": "Audio/Device", "device.description": "AE-5"}}},
+            {"id": 53, "type": "PipeWire:Interface:Device", "info": {"props": {
+                "media.class": "Audio/Device", "device.description": "Starship/Matisse HD Audio Controller"}}},
+            {"id": 34, "type": "PipeWire:Interface:Node", "info": {"props": {
+                "media.class": "Audio/Sink", "device.id": 52}}},
+        ]
+        with mock.patch.object(system, "simulated", return_value=False), \
+             mock.patch.object(system, "run", return_value=(0, json.dumps(dump), "")):
+            self.assertEqual(pipewire.idle_devices(), ["Starship/Matisse HD Audio Controller"])
+
+
 if __name__ == "__main__":
     unittest.main()
