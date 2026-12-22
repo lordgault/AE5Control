@@ -155,6 +155,58 @@ class NoAlsaRestore(Fix):
         return False, _("No se pudo deshacer. Copia en la terminal: {cmd}").format(cmd=f"sudo sh -c '{_RESTORE_SCRIPT}'")
 
 
+_POWER_OFF_SCRIPT = (
+    f"umask 022; echo '{system.POWER_LINE}' > {system.POWER_FILE} && "
+    f"if [ -e {system.POWER_PARAM} ]; then echo 0 > {system.POWER_PARAM}; fi")
+
+
+def _power_undo_script(prev):
+    script = f"rm -f {system.POWER_FILE}"
+    if prev:
+        script += f" && if [ -e {system.POWER_PARAM} ]; then echo {int(prev)} > {system.POWER_PARAM}; fi"
+    return script
+
+
+class NoPowerSave(Fix):
+    id = "no-power-save"
+    title = _("Apagar el ahorro de energía del audio")
+    why = _("Ubuntu duerme las tarjetas de sonido tras un segundo sin uso. Si después cambia algún ajuste, "
+            "la AE-5 puede sonar metálica o silbar; con el ahorro apagado no ha pasado en las pruebas (22-12-2026). "
+            "Crea /etc/modprobe.d/ae5-ahorro.conf y vale sin reiniciar. Afecta a todas las tarjetas que usan "
+            "el mismo driver (snd_hda_intel), como la integrada en la placa y la de la gráfica: tampoco se duermen y "
+            "gastan algo más.")
+    needs_root = True
+
+    def needed(self):
+        # Un 0 sin el archivo puede ser un cambio hasta el próximo arranque: también hace falta.
+        return self.status.power_save is not None and (self.status.power_save != 0 or not self.status.power_fixed)
+
+    @staticmethod
+    def manual_command():
+        return f'sudo sh -c "{_POWER_OFF_SCRIPT}"'
+
+    def apply(self):
+        prev = system.power_save()
+        code, _o, err = system.run(["pkexec", "/bin/sh", "-c", _POWER_OFF_SCRIPT], timeout=120)
+        if code == 0:
+            cfg = config.load()
+            cfg["power_save_prev"] = prev
+            config.save(cfg)
+            return True, _("Hecho. Vale desde ahora y en cada arranque.")
+        why = _("Cancelado o sin permiso") if code in (126, 127) else (err.strip() or _("Error {code}").format(code=code))
+        return False, _("{why}. También puedes copiar en la terminal: {cmd}").format(why=why, cmd=self.manual_command())
+
+    def undo(self):
+        prev = config.load().get("power_save_prev")
+        script = _power_undo_script(prev)
+        code, _o, _err = system.run(["pkexec", "/bin/sh", "-c", script], timeout=120)
+        if code != 0:
+            return False, _("No se pudo deshacer. Copia en la terminal: {cmd}").format(cmd=f"sudo sh -c '{script}'")
+        if prev:
+            return True, _("Deshecho: el ahorro de energía vuelve a estar como antes.")
+        return True, _("Deshecho. El ahorro de energía vuelve en el próximo arranque.")
+
+
 def keeper_exec():
     pk = system.packaging()
     if pk == "flatpak":
@@ -266,7 +318,7 @@ class Surround90(Fix):
         return ok, _("Vueltos a 0 y silenciados.")
 
 
-ALL = (ForceModel, FrontOn, LineoutRoute, NoAlsaRestore, Keeper, MicBoost30, Surround90)
+ALL = (ForceModel, FrontOn, LineoutRoute, NoAlsaRestore, NoPowerSave, Keeper, MicBoost30, Surround90)
 
 
 def build(card, status):

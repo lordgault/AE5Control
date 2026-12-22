@@ -15,6 +15,12 @@ Probado también el 21-12-2026 (Registro, Entrada 69): si se cambia con el
 micro parado, el micro queda con la voz metálica (con o sin efectos de voz)
 hasta que se vuelve a cambiar con sonido. Con el micro abierto sale bien. Por
 eso también se abre el micro (sin guardar nada) mientras se cambia.
+
+Todo eso solo hace falta si el ahorro de energía del driver puede dormir la
+tarjeta. Con el ahorro apagado, el usuario hizo los mismos cambios sin que
+sonara nada y con AE-5 Control cerrado, y la voz y la salida quedaron bien
+(22-12-2026, Registro, Entrada 89). En ese caso se escribe sin más y no se
+reinicia nada.
 """
 
 import glob
@@ -32,9 +38,25 @@ VOICE_FX = ("FX: Noise Reduction Capture Switch", "FX: Voice Focus Capture Switc
             "FX: Mic SVM Capture Switch", "VoiceFX Capture Switch")
 
 
+_sleeps_cache = (0.0, True)
+
+
+def card_sleeps():
+    """True si el driver puede dormir la tarjeta (ahorro de energía encendido
+    o sin poder leerlo). Se guarda 5 s: se consulta en cada paso de un
+    deslizador y en Flatpak leerlo lanza una orden."""
+    global _sleeps_cache
+    now = time.monotonic()
+    if not _sleeps_cache[0] or now - _sleeps_cache[0] > 5:
+        _sleeps_cache = (now, system.power_save() != 0)
+    return _sleeps_cache[1]
+
+
 def needs_care(card, name):
     """¿Hay que cambiar este control con la salida y el micro en marcha?"""
-    return name == NAME or (name in VOICE_FX and bool(card.get(NAME, False)))
+    return (name == NAME or (name in VOICE_FX and bool(card.get(NAME, False)))) and card_sleeps()
+
+
 WAIT_RUNNING = 3.0     # segundos como máximo para que la salida arranque
 SETTLE = 0.3           # margen antes y después del cambio
 
@@ -131,10 +153,11 @@ def reset(card):
     salida y el micro en marcha. Se hace al arrancar el guardián, tras cargar
     un perfil y poco después de cambiar cualquier control de la tarjeta: en
     todos esos casos el usuario oyó la voz metálica (21-12-2026, Registro,
-    Entrada 69), y apagarlo y encenderlo lo arregla."""
+    Entrada 69), y apagarlo y encenderlo lo arregla. Si la tarjeta no se
+    duerme no hace falta y no se toca."""
     if hasattr(card, "cancel_infx_reset"):
         card.cancel_infx_reset()
-    if not bool(card.get(NAME, False)):
+    if not bool(card.get(NAME, False)) or not card_sleeps():
         return True
     return set_safely(card, True, lambda v: None, name="reset", force=True)
 

@@ -229,6 +229,7 @@ class Keeper:
         log(_("Inicio: ajustes de salida aplicados; opciones de sonido: ") + load_startup(self.card, cfg, self.pending) + ".")
         if not self.pending.get(infx.NAME) and not infx.reset(self.card):
             log(_("No se pudo reiniciar «{name}» sin riesgo: se deja como está.").format(name=infx.NAME))
+        self.card.refresh_mic_boost()
         if cfg.get("startup_window") and self.first_start:
             open_window()
         self.first_start = False

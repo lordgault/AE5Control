@@ -1740,8 +1740,32 @@ msgstr "experimental"
 msgid "Los perfiles no los cambian: siguen como los dejes. Si la voz suena metálica, apaga y vuelve a encender «Efectos de entrada activados»."
 msgstr "Profiles do not change them: they stay as you leave them. If your voice sounds metallic, turn «Input effects on» off and on again."
 
-msgid "What U Hear. Encendido, la voz del micrófono puede sonar metálica."
-msgstr "What U Hear. When on, the microphone voice may sound metallic."
+msgid "Los perfiles no los cambian: siguen como los dejes. Si la voz suena metálica, comprueba en Primer arranque que el ahorro de energía del audio está apagado; si sigue igual, apaga y vuelve a encender «Efectos de entrada activados»."
+msgstr "Profiles do not change them: they stay as you leave them. If your voice sounds metallic, check in First run that audio power saving is off; if it still does, turn «Input effects on» off and on again."
 
-msgid "Los perfiles no los cambian: siguen como los dejes. Si la voz suena metálica, apaga «Grabar lo que suena»; si sigue igual, apaga y vuelve a encender «Efectos de entrada activados»."
-msgstr "Profiles do not change them: they stay as you leave them. If your voice sounds metallic, turn off «Record what you hear»; if it still does, turn «Input effects on» off and on again."
+msgid "Apagar el ahorro de energía del audio"
+msgstr "Turn off audio power saving"
+
+msgid "Ubuntu duerme las tarjetas de sonido tras un segundo sin uso. Si después cambia algún ajuste, la AE-5 puede sonar metálica o silbar; con el ahorro apagado no ha pasado en las pruebas (22-12-2026). Crea /etc/modprobe.d/ae5-ahorro.conf y vale sin reiniciar. Afecta a todas las tarjetas que usan el mismo driver (snd_hda_intel), como la integrada en la placa y la de la gráfica: tampoco se duermen y gastan algo más."
+msgstr "Ubuntu puts sound cards to sleep after one second without use. If a setting changes after that, the AE-5 may sound metallic or whistle; with power saving off it has not happened in tests (22-12-2026). Creates /etc/modprobe.d/ae5-ahorro.conf and works without a restart. It affects every card that uses the same driver (snd_hda_intel), such as the one built into the motherboard and the graphics card's: they do not sleep either and use a little more power."
+
+msgid "Hecho. Vale desde ahora y en cada arranque."
+msgstr "Done. It applies from now on and at every startup."
+
+msgid "Deshecho: el ahorro de energía vuelve a estar como antes."
+msgstr "Undone: power saving is back as it was."
+
+msgid "Deshecho. El ahorro de energía vuelve en el próximo arranque."
+msgstr "Undone. Power saving comes back at the next startup."
+
+msgid "El ahorro de energía del audio está encendido: la AE-5 puede sonar metálica. Abre el asistente y aplica «Apagar el ahorro de energía del audio»."
+msgstr "Audio power saving is on: the AE-5 may sound metallic. Open the assistant and apply «Turn off audio power saving»."
+
+msgid "Ahorro de energía del audio: {s} s · apagado en cada arranque: {f}"
+msgstr "Audio power saving: {s} s · turned off at every startup: {f}"
+
+msgid "What U Hear. Con el ahorro de energía del audio encendido, puede dejar metálica la voz del micrófono."
+msgstr "What U Hear. With audio power saving on, it may leave the microphone voice metallic."
+
+msgid "No se pudo reiniciar «{name}» sin riesgo: se deja como está."
+msgstr "Could not restart “{name}” safely: left as it is."

@@ -11,6 +11,8 @@ FRONT_SW = "Front Playback Switch"
 HP_GAIN = "AE-5: Headphone Gain"
 SOUND_FILTER = "AE-5: Sound Filter"
 MIC_BOOST = "Mic Boost Capture Switch"
+INPUT_SOURCE = "Input Source"
+WHAT_U_HEAR = "What U Hear Capture Switch"
 HP_JACK = "Headphone Jack"
 AE5_CONTROLS = (HP_GAIN, SOUND_FILTER)
 
@@ -57,12 +59,42 @@ class Card:
         if not self.has(name):
             return False
         try:
+            if name == INPUT_SOURCE and self.mixer.get(name) == value:
+                # El driver reconfigura el micro aunque el valor no cambie, y
+                # la voz baja de volumen (Registro, Entrada 86).
+                return True
             if infx.needs_care(self, name):
                 # Con la salida parada estropea la tarjeta (Registro, Entrada 65);
                 # con el micro parado, la voz queda metálica (Entrada 69).
                 return infx.set_safely(self, value, lambda v: self.mixer.set(name, v), name)
             self.mixer.set(name, value)
+            if name == INPUT_SOURCE:
+                self.refresh_mic_boost()
             self._schedule_infx_reset()
+            return True
+        except alsa.AlsaError:
+            return False
+
+    def refresh_mic_boost(self):
+        """Vuelve a mandar al chip la ganancia del micrófono.
+
+        El driver no escribe en el chip si recuerda el mismo valor (ca0132.c,
+        ca0132_alt_mic_boost_set), así que se pone otro un momento y se repone
+        el que había. Es lo que el usuario hacía a mano, 30 -> 20 -> 30 dB
+        (Registro, Entrada 86). Se pasa siempre por una ganancia menor, salvo
+        desde la más baja."""
+        try:
+            if not self.has(MIC_BOOST):
+                return False
+            items = self.mixer.info(MIC_BOOST).items
+            cur = self.mixer.get(MIC_BOOST)
+            if cur not in items or len(items) < 2:
+                return False
+            i = items.index(cur)
+            try:
+                self.mixer.set(MIC_BOOST, items[i - 1 if i else 1])
+            finally:
+                self.mixer.set(MIC_BOOST, cur)
             return True
         except alsa.AlsaError:
             return False
@@ -76,7 +108,8 @@ class Card:
     _reset_source = None
 
     def _schedule_infx_reset(self):
-        if system.simulated() or not self.has(infx.NAME) or not bool(self.get(infx.NAME, False)):
+        if system.simulated() or not self.has(infx.NAME) or not bool(self.get(infx.NAME, False)) \
+                or not infx.card_sleeps():
             return
         try:
             from gi.repository import GLib
@@ -167,6 +200,8 @@ class Status:
         from . import config
         self.outputs_ok = outputs_ok(card, config.load()) if card.ok else False
         self.ubuntu_restore = system.ubuntu_restores_alsa()
+        self.power_save = system.power_save()
+        self.power_fixed = system.power_save_fixed()
 
     def problems(self):
         """Lista de (gravedad, texto). gravedad: 'error' o 'aviso'."""
@@ -190,6 +225,9 @@ class Status:
             out.append(("aviso", _("Ubuntu repone al arrancar los ajustes guardados de las tarjetas. Si al hacerlo cambia "
                                    "los efectos del micrófono de la AE-5, la tarjeta silba hasta reiniciar. "
                                    "Abre el asistente y aplica «Que Ubuntu no reponga los ajustes al arrancar».")))
+        if self.power_save:
+            out.append(("aviso", _("El ahorro de energía del audio está encendido: la AE-5 puede sonar metálica. "
+                                   "Abre el asistente y aplica «Apagar el ahorro de energía del audio».")))
         if self.pw.ok and self.pw.digital:
             out.append(("aviso", _("La salida óptica está activa (Salidas → Salida óptica): las tomas analógicas, "
                                    "como la de auriculares, no suenan.")))
@@ -216,6 +254,8 @@ class Status:
             _("Firmware: {f}").format(f=self.firmware or _("no encontrado")),
             f"Front: {self.front_on} · Output Select: {self.output_select} · Auto Detect: {self.auto_detect} · OK: {self.outputs_ok}",
             _("Ubuntu repone los ajustes de ALSA al arrancar: {r}").format(r=self.ubuntu_restore),
+            _("Ahorro de energía del audio: {s} s · apagado en cada arranque: {f}").format(
+                s="?" if self.power_save is None else self.power_save, f=self.power_fixed),
             _("PipeWire: dispositivo {d} · salida {s} · perfil {p} · rutas {r} · predeterminada {x}").format(
                 d=self.pw.device_id, s=self.pw.sink_name, p=self.pw.profile, r=self.pw.routes, x=self.pw.default_sink),
             _("Problemas:"),

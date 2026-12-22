@@ -21,6 +21,11 @@ ALSA_STATE_FILE = "/var/lib/alsa/asound.state"
 ALSA_STATE_BACKUP = "/var/lib/alsa/asound.state.ae5-control.bak"
 ALSA_SERVICES = ("alsa-restore.service", "alsa-state.service")
 
+# Ahorro de energía del driver de sonido (Registro, Entradas 83 a 87).
+POWER_FILE = "/etc/modprobe.d/ae5-ahorro.conf"
+POWER_LINE = "options snd-hda-intel power_save=0"
+POWER_PARAM = "/sys/module/snd_hda_intel/parameters/power_save"
+
 # Subsistemas PCI conocidos de la AE-5 / AE-5 Plus (driver ca0132).
 AE5_SUBSYSTEMS = {"1102:0191": "AE-5 Plus", "1102:0051": "AE-5"}
 
@@ -154,6 +159,28 @@ def model_forced():
         return "ae5" in Path("/sys/module/snd_hda_intel/parameters/model").read_text()
     except OSError:
         return False
+
+
+def power_save():
+    """Segundos sin uso tras los que el driver duerme las tarjetas (0 = nunca),
+    o None si no se puede leer. Leerlo no despierta la tarjeta."""
+    if simulated():
+        return int(os.environ.get("AE5_SIMULAR_AHORRO", "0"))
+    if packaging() == "flatpak":     # dentro del Flatpak no se ve /sys/module
+        _code, out, _e = run(["cat", POWER_PARAM], timeout=10)
+    else:
+        out = _read(POWER_PARAM)
+    try:
+        return int(out.strip())
+    except ValueError:
+        return None
+
+
+def power_save_fixed():
+    """True si el archivo que apaga el ahorro de energía en cada arranque existe."""
+    if simulated():
+        return os.environ.get("AE5_SIMULAR_AHORRO", "0") == "0"
+    return os.path.exists(host_path(POWER_FILE))
 
 
 def firmware_loaded():
