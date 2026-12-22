@@ -53,6 +53,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.8.20-beta" date="2026-12-22" type="development">
+      <description>
+        <p>Cause of the metallic sound and the whistling found: Linux audio power saving, which puts the card to sleep after one second without use. The assistant can now turn it off for good (it can be undone). The microphone no longer loses volume when switching profiles, and the volume sliders on Home follow changes made outside the app.</p>
+        <p xml:lang="es">Encontrada la causa del sonido metálico y del silbido: el ahorro de energía del audio de Linux, que duerme la tarjeta tras un segundo sin uso. El asistente ya puede apagarlo de forma permanente (se puede deshacer). El micrófono ya no pierde volumen al cambiar de perfil y las barras de volumen de Inicio siguen los cambios hechos fuera del programa.</p>
+      </description>
+    </release>
     <release version="0.8.15-beta" date="2026-12-21" type="development">
       <description>
         <p>The tray menu now marks the profile chosen from the window (it kept marking the previous one). New warning on the Microphone page: with "Record what you hear" on, the microphone voice may sound metallic (found by the user). Profiles no longer change the microphone gain.</p>

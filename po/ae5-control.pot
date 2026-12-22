@@ -1620,3 +1620,33 @@ msgstr ""
 #: ae5control/ui/app.py
 msgid "Sin salida ni entrada activas (actívalas en Configuración → Sonido):"
 msgstr ""
+
+msgid "Apagar el ahorro de energía del audio"
+msgstr ""
+
+msgid "Ubuntu duerme las tarjetas de sonido tras un segundo sin uso. Si después cambia algún ajuste, la AE-5 puede sonar metálica o silbar; con el ahorro apagado no ha pasado en las pruebas (22-12-2026). Crea /etc/modprobe.d/ae5-ahorro.conf y vale sin reiniciar. Afecta a todas las tarjetas que usan el mismo driver (snd_hda_intel), como la integrada en la placa y la de la gráfica: tampoco se duermen y gastan algo más."
+msgstr ""
+
+msgid "Hecho. Vale desde ahora y en cada arranque."
+msgstr ""
+
+msgid "Deshecho: el ahorro de energía vuelve a estar como antes."
+msgstr ""
+
+msgid "Deshecho. El ahorro de energía vuelve en el próximo arranque."
+msgstr ""
+
+msgid "El ahorro de energía del audio está encendido: la AE-5 puede sonar metálica. Abre el asistente y aplica «Apagar el ahorro de energía del audio»."
+msgstr ""
+
+msgid "Ahorro de energía del audio: {s} s · apagado en cada arranque: {f}"
+msgstr ""
+
+msgid "What U Hear. Con el ahorro de energía del audio encendido, puede dejar metálica la voz del micrófono."
+msgstr ""
+
+msgid "Los perfiles no los cambian: siguen como los dejes. Si la voz suena metálica, comprueba en Primer arranque que el ahorro de energía del audio está apagado; si sigue igual, apaga y vuelve a encender «Efectos de entrada activados»."
+msgstr ""
+
+msgid "No se pudo reiniciar «{name}» sin riesgo: se deja como está."
+msgstr ""

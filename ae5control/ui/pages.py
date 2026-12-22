@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Las siete páginas del programa."""
 
+import threading
+import time
+
 from gi.repository import Adw, Gtk, Gio, GLib
 
 from .. import card as C, config, pipewire, profiles, fixes, system, i18n, spdif
@@ -126,6 +129,9 @@ class Inicio(Page):
         vol.add(self.out_row)
         vol.add(self.in_row)
         self._vol_updating = False
+        self._vol_touched = 0.0      # cuándo movió el usuario una barra por última vez
+        self._vol_reading = False
+        GLib.timeout_add_seconds(1, self._vol_tick)
         self.out_scale.connect("value-changed", self._vol_changed, "sink")
         self.in_scale.connect("value-changed", self._vol_changed, "source")
 
@@ -139,9 +145,49 @@ class Inicio(Page):
         (self.out_val if which == "sink" else self.in_val).set_label(f"{v} %")
         if self._vol_updating:
             return
+        self._vol_touched = time.monotonic()
         st = self.app.status
         node = st.pw.sink_id if which == "sink" else st.pw.source_id
         pipewire.set_volume(node, v / 100)
+
+    # El volumen también se cambia desde fuera (la bandeja del sistema, las
+    # teclas): se relee cada segundo mientras se ve esta página. wpctl se
+    # ejecuta en un hilo para no frenar la ventana.
+    VOL_HOLD = 1.5     # segundos sin releer tras mover una barra
+
+    def _vol_busy(self):
+        return (time.monotonic() - self._vol_touched < self.VOL_HOLD
+                or any(s.get_state_flags() & Gtk.StateFlags.ACTIVE for s in (self.out_scale, self.in_scale)))
+
+    def _vol_tick(self):
+        win = self.app.win
+        if (self._vol_reading or not self.widget.get_mapped() or self._vol_busy()
+                or (hasattr(win, "is_suspended") and win.is_suspended())):
+            return True
+        self._vol_reading = True
+        pw, start = self.app.status.pw, time.monotonic()
+
+        def read():
+            vols = (None, None)
+            try:
+                vols = tuple(pipewire.get_volume(n)[0] for n in (pw.sink_id, pw.source_id))
+            finally:
+                GLib.idle_add(self._vol_show, pw, start, vols)
+
+        threading.Thread(target=read, daemon=True).start()
+        return True
+
+    def _vol_show(self, pw, start, vols):
+        self._vol_reading = False
+        # Si mientras tanto se ha movido una barra o ha cambiado la tarjeta, lo leído ya no vale.
+        if self._vol_touched >= start or self._vol_busy() or pw is not self.app.status.pw:
+            return False
+        self._vol_updating = True
+        for scale, v in zip((self.out_scale, self.in_scale), vols):
+            if v is not None:
+                scale.set_value(round(v * 100))
+        self._vol_updating = False
+        return False
 
     def refresh(self):
         st = self.app.status
@@ -430,13 +476,13 @@ class Microfono(Page):
         self.bind(ComboRow(self.card, "Input Source", _("Fuente"), "Input Source", INPUT_LABELS), g)
         self.bind(ComboRow(self.card, C.MIC_BOOST, _("Ganancia del micrófono"), _("Mic Boost")), g)
         self.bind(ScaleRow(self.card, "Capture Volume", _("Volumen de captura"), fmt=pct), g)
-        self.bind(SwitchRow(self.card, "What U Hear Capture Switch", _("Grabar lo que suena"),
-                            _("What U Hear. Encendido, la voz del micrófono puede sonar metálica.")), g)
+        self.bind(SwitchRow(self.card, C.WHAT_U_HEAR, _("Grabar lo que suena"),
+                            _("What U Hear. Con el ahorro de energía del audio encendido, puede dejar metálica la voz del micrófono.")), g)
         g = self.add(group(
             _("Efectos de voz"),
             _("Los perfiles no los cambian: siguen como los dejes. Si la voz suena metálica, "
-              "apaga «Grabar lo que suena»; si sigue igual, apaga y vuelve a encender "
-              "«Efectos de entrada activados»."),
+              "comprueba en Primer arranque que el ahorro de energía del audio está apagado; "
+              "si sigue igual, apaga y vuelve a encender «Efectos de entrada activados»."),
             experimental=True))
         self.bind(SwitchRow(self.card, "Enable InFX Capture Switch", _("Efectos de entrada activados")), g)
         self.bind(SwitchRow(self.card, "FX: Noise Reduction Capture Switch", _("Reducción de ruido"), _("Noise Reduction")), g)

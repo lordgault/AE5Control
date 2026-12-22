@@ -97,6 +97,7 @@ def apply(card, name):
     # de voz están encendidos; reiniciar su interruptor lo arregla (Entrada 69).
     from . import infx
     infx.reset(card)
+    card.refresh_mic_boost()   # al cambiar de perfil el micro perdía volumen (Entrada 86)
     return failed
 
 

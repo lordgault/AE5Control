@@ -34,6 +34,9 @@ class EnableInFX(unittest.TestCase):
     """Con la salida parada, «Enable InFX» solo se cambia con silencio sonando."""
 
     def setUp(self):
+        p = mock.patch.object(infx, "card_sleeps", return_value=True)   # ahorro de energía encendido
+        p.start()
+        self.addCleanup(p.stop)
         self.card = C.Card()
         self.card.mixer.set(INFX, False)
         self.writes = []

@@ -23,6 +23,7 @@ DEFAULTS = {
     "auto_detect": True,            # «HP/Speaker Auto Detect»
     "keeper_mic_boost": None,       # p. ej. "30 dB" si el usuario eligió ese ajuste
     "applied_fixes": [],            # identificadores de arreglos aplicados
+    "power_save_prev": None,        # ahorro de energía del audio que había antes del arreglo, para deshacerlo
     "active_profile": "",
     "startup_load": "last",         # "none", "last" o "profile:<nombre>"
     "tray": True,                   # icono en la bandeja (lo pone el guardián)
