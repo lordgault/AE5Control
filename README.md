@@ -10,7 +10,7 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 
 > ⚠️ **Hecho con IA.** El código, el icono y la documentación de AE-5 Control los ha escrito Claude, una IA de Anthropic, siguiendo las indicaciones de Patrick, autor del proyecto, que lo ha dirigido y probado en su PC. Revísalo antes de usarlo, como con cualquier programa.
 
-> 🧪 **Versión beta (0.8.15).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares Razer Kraken X Lite conectados a la tarjeta con sus dos minijacks (salida y micrófono). También se usaron unos auriculares USB Razer Barracuda X, para comprobar los efectos por software en otra tarjeta. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, ecualizador banda a banda, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, que la salida óptica se activa y se apaga sin dejar mudos los auriculares, y que cambiar los efectos del micrófono sin que suene nada, o cargar «Lo último que dejé» al iniciar sesión, ya no hace silbar la tarjeta, los efectos de voz del micrófono (reducción de ruido, enfoque de voz, volumen inteligente y cambio de voz) con el botón «Probar», que de momento son **experimentales** (ver «Voz metálica»), el aviso de programas que usan la AE-5 por ALSA, la marca del perfil en el menú de la bandeja, y la toma trasera de altavoces (con los Kraken X Lite enchufados en ella; con altavoces de verdad no se ha probado, pero se da por buena así). **Sin probar todavía:** la salida óptica con un receptor (ver más abajo) y el paquete Flatpak instalado.
+> 🧪 **Versión beta (0.8.20).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares Razer Kraken X Lite conectados a la tarjeta con sus dos minijacks (salida y micrófono). También se usaron unos auriculares USB Razer Barracuda X, para comprobar los efectos por software en otra tarjeta. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, ecualizador banda a banda, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, que la salida óptica se activa y se apaga sin dejar mudos los auriculares, y que cambiar los efectos del micrófono sin que suene nada, o cargar «Lo último que dejé» al iniciar sesión, ya no hace silbar la tarjeta, que con el ahorro de energía del audio apagado no vuelve el sonido metálico (también tras reiniciar), que la ganancia del micrófono se mantiene al cambiar de perfil, que la barra de volumen sigue a la bandeja, los efectos de voz del micrófono (reducción de ruido, enfoque de voz, volumen inteligente y cambio de voz) con el botón «Probar», que de momento son **experimentales**, el aviso de programas que usan la AE-5 por ALSA, la marca del perfil en el menú de la bandeja, y la toma trasera de altavoces (con los Kraken X Lite enchufados en ella; con altavoces de verdad no se ha probado, pero se da por buena así). **Sin probar todavía:** la salida óptica con un receptor (ver más abajo) y el paquete Flatpak instalado.
 
 ## Qué hace
 
@@ -61,26 +61,29 @@ En una instalación nueva de Ubuntu, la AE-5 Plus a veces arranca mal o sin soni
 2. **Activar la salida principal** (el driver la llama «Front», pero es la toma trasera de la tarjeta, no el panel frontal de la caja): si está silenciada, la toma trasera no suena.
 3. **Usar la salida «Línea de salida / Altavoz»** de PipeWire. Se elige a mano en Configuración → Sonido: las salidas «Auriculares / …» silencian esa salida principal («Front»).
 4. **Iniciar con el sistema**: el proceso en segundo plano (`ae5-control --keeper`) pone el icono de la bandeja, carga tus ajustes y vuelve a poner «Output Select» y la detección de auriculares cuando PipeWire los restablece.
-5. **Que Ubuntu no reponga los ajustes al arrancar** (enmascara `alsa-restore.service` y `alsa-state.service` y aparta `/var/lib/alsa/asound.state` sin borrarlo). Pide la contraseña. Ver «Silbido de la AE-5» más abajo.
-6. Ajustes recomendados, desmarcados: Mic Boost a 30 dB; Center, LFE y Surround a 90.
+5. **Que Ubuntu no reponga los ajustes al arrancar** (enmascara `alsa-restore.service` y `alsa-state.service` y aparta `/var/lib/alsa/asound.state` sin borrarlo; a mano se deshace con `sudo systemctl unmask alsa-restore.service alsa-state.service`). Pide la contraseña.
+6. **Apagar el ahorro de energía del audio** (`/etc/modprobe.d/ae5-ahorro.conf` con `options snd-hda-intel power_save=0`). Es la causa del sonido metálico y del silbido; ver más abajo. Pide la contraseña y vale sin reiniciar.
+7. Ajustes recomendados, desmarcados: Mic Boost a 30 dB; Center, LFE y Surround a 90.
 
-### Silbido de la AE-5
+### Sonido metálico y silbido: la causa
 
-Si se cambia **«Enable InFX»** (el interruptor general de los efectos del micrófono) mientras la AE-5 no está reproduciendo nada, el procesador de la tarjeta se queda mal: toda la salida silba (tonos agudos fijos) o se queda muda hasta reiniciar el ordenador. Con sonido saliendo se puede cambiar sin problema. Lo comprobamos el 21-12-2026 en el equipo de pruebas; la causa exacta dentro del driver no la sabemos.
+**La causa es el ahorro de energía del audio de Linux.** Ubuntu viene configurado para dormir las tarjetas de sonido tras un segundo sin uso (`power_save=1` en el driver `snd_hda_intel`). En la AE-5, si después cambia algún ajuste interno, el procesador de la tarjeta puede quedarse mal, y pasa una de estas cosas:
 
-Ubuntu, al arrancar, repone los ajustes que guardó al apagar, y lo hace cuando no suena nada; si entre ellos está ese interruptor encendido, la tarjeta arranca silbando. Por eso:
+- La voz del micrófono, y a veces todo el sonido, suena metálica, distorsionada o acelerada.
+- Toda la salida silba o se queda muda hasta reiniciar el ordenador.
 
-- AE-5 Control, si la salida está parada, reproduce un momento de silencio en la AE-5 mientras cambia ese interruptor (y abre también el micrófono, ver «Voz metálica» más abajo) (desde la ventana, los perfiles o al iniciar sesión). Si no consigue poner la salida en marcha, no lo cambia.
-- El asistente ofrece apagar la reposición de Ubuntu, e Inicio y Diagnóstico avisan si sigue activa. Para deshacerlo a mano: `sudo systemctl unmask alsa-restore.service alsa-state.service`.
-- Si ya te pasa: reinicia el ordenador.
+Lo encontró Patrick probando en su equipo. El 21-12-2026 bastaba con cambiar «Enable InFX» (el interruptor general de los efectos del micrófono) sin que sonara nada para estropear la tarjeta. El 22-12-2026, con el ahorro de energía apagado, los mismos cambios no la estropearon, tampoco con «Grabar lo que suena» encendido ni después de reiniciar. Qué falla exactamente dentro del driver al despertar la tarjeta no lo sabemos.
 
-### Voz metálica con los efectos de voz
+**Cómo se arregla.** En Primer arranque, aplica «Apagar el ahorro de energía del audio». Pide la contraseña una vez, vale sin reiniciar y se mantiene en cada arranque. Si la tarjeta ya silba, reinicia después. Para hacerlo a mano, sin el programa:
 
-Con el driver de Linux, al encender «Enable InFX» el procesador de la tarjeta pasa el micrófono a 16 kHz y para y vuelve a arrancar dos flujos internos (`ca0132_alt_set_vipsource` en `ca0132.c`). Comprobamos el 21-12-2026 que, si ese interruptor se cambia con el micrófono parado, o si con él encendido se activa o desactiva un efecto de voz, la voz queda metálica y distorsionada, aunque la salida suene bien. Apagarlo y encenderlo con el micrófono abierto lo arregla. Por eso AE-5 Control, al cambiar el interruptor o un efecto de voz, abre el micrófono y la salida (sin guardar nada) y, tras un efecto, apaga y enciende el interruptor. Cada cambio tarda alrededor de un segundo.
+```
+echo 'options snd-hda-intel power_save=0' | sudo tee /etc/modprobe.d/ae5-ahorro.conf
+echo 0 | sudo tee /sys/module/snd_hda_intel/parameters/power_save
+```
 
-**Por qué siguen siendo experimentales.** Más tarde ese mismo día vimos que la voz también se vuelve metálica (a veces, además, acelerada) en otros momentos: al leer `/proc/asound/card0/codec#0` (el programa ya no lo lee; busca la tarjeta en `/sys/bus/hdaudio/devices`), al abrir la ventana del programa y al cargar un perfil. El programa reinicia el interruptor en esos casos, pero no siempre basta. Lo que sí ha funcionado siempre es hacerlo a mano: si la voz suena metálica, apaga y vuelve a encender «Efectos de entrada activados» en la página Micrófono y pruébalo con «Probar».
+El ajuste afecta a todas las tarjetas que usan ese driver, como la integrada en la placa y la de la gráfica: tampoco se duermen y gastan algo más. Se deshace desde Diagnóstico, o borrando ese archivo y reiniciando.
 
-**Una causa encontrada (0.8.15).** El 21-12-2026 vimos en el equipo de pruebas que tener encendido «Grabar lo que suena» (What U Hear) deja la voz metálica; con él apagado, de momento no ha vuelto a pasar. En el driver ese interruptor solo abre o cierra la entrada de una grabación aparte de la tarjeta, así que no sabemos por qué afecta a la voz. El programa nunca lo enciende por su cuenta y lo avisa junto al interruptor. Si la voz suena metálica, apágalo primero.
+**Si prefieres dejar el ahorro encendido,** AE-5 Control mantiene las precauciones de las versiones anteriores: abre la salida y el micrófono mientras cambia los efectos de voz y reinicia su interruptor después. Ayudan, pero no siempre bastan. Con el ahorro apagado no hacen falta y no se usan. En las versiones 0.8.10 y 0.8.15 dábamos otras causas, como «Grabar lo que suena»; con el ahorro apagado, ese interruptor no dio problemas.
 
 ### Lo que no hace (todavía)
 
@@ -95,7 +98,7 @@ Descarga el paquete de la [última versión](https://github.com/lordgault/AE5Con
 ### .deb (Ubuntu, Debian y derivadas)
 
 ```
-sudo apt install ./ae5-control_0.8.15-beta_all.deb
+sudo apt install ./ae5-control_0.8.20-beta_all.deb
 ```
 
 Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarlo: `sudo apt remove ae5-control`. Si actualizas desde la 0.1 y el guardián sigue en marcha, ciérralo antes con `pkill -f "ae5-control --keeper"` o reinicia la sesión.
@@ -103,8 +106,8 @@ Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarl
 ### AppImage
 
 ```
-chmod +x AE-5_Control-0.8.15-beta-x86_64.AppImage
-./AE-5_Control-0.8.15-beta-x86_64.AppImage
+chmod +x AE-5_Control-0.8.20-beta-x86_64.AppImage
+./AE-5_Control-0.8.20-beta-x86_64.AppImage
 ```
 
 Es una AppImage ligera: usa el Python 3, GTK 4 y libadwaita del sistema, que tienen que estar instalados (en Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
@@ -115,7 +118,7 @@ GitHub lo construye y lo añade a cada versión unos minutos después de publica
 
 ```
 flatpak install --user flathub org.gnome.Platform//51
-flatpak install --user ./AE-5_Control-0.8.15-beta-x86_64.flatpak
+flatpak install --user ./AE-5_Control-0.8.20-beta-x86_64.flatpak
 ```
 
 Dentro de Flatpak, los arreglos que piden contraseña se lanzan en el sistema con `flatpak-spawn --host`.
@@ -127,8 +130,8 @@ Python 3.10 o posterior, PyGObject, GTK 4, libadwaita 1.5 o posterior, alsa-lib,
 ## Construir
 
 ```
-sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.15~beta_all.deb
-sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.15-beta-x86_64.AppImage
+sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.20~beta_all.deb
+sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.20-beta-x86_64.AppImage
 flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.lordgault.AE5Control.yml
 ```
 
@@ -163,7 +166,7 @@ Control center for the **Creative Sound BlasterX AE-5 Plus** sound card on Linux
 
 > ⚠️ **Made with AI.** The code, icon and documentation of AE-5 Control were written by Claude, an AI by Anthropic, following the directions of Patrick, the project's author, who guided it and tested it on his PC. Review it before use, as with any program.
 
-> 🧪 **Beta version (0.8.15).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and a Razer Kraken X Lite headset plugged into the card with its two mini jacks (output and microphone). Razer Barracuda X USB headphones were also used, to check the software effects on another card. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, the equalizer band by band, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, turning the optical output on and off without leaving the headphones silent, and that changing the microphone effects while nothing plays, or loading "The last settings I used" at login, no longer makes the card whistle, the microphone voice effects (noise reduction, voice focus, smart volume and voice change) with the "Test" button, which are **experimental** for now (see "Metallic voice"), the warning about programs that use the AE-5 through ALSA, the profile mark in the tray menu, and the rear speaker jack (with the Kraken X Lite plugged into it; not tried with real speakers, but taken as working). **Not tested yet:** the optical output with a receiver (see below) and the installed Flatpak.
+> 🧪 **Beta version (0.8.20).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and a Razer Kraken X Lite headset plugged into the card with its two mini jacks (output and microphone). Razer Barracuda X USB headphones were also used, to check the software effects on another card. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, the equalizer band by band, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, turning the optical output on and off without leaving the headphones silent, and that changing the microphone effects while nothing plays, or loading "The last settings I used" at login, no longer makes the card whistle, that with audio power saving off the metallic sound does not come back (also after a restart), that the microphone gain stays the same when switching profiles, that the volume slider follows the tray, the microphone voice effects (noise reduction, voice focus, smart volume and voice change) with the "Test" button, which are **experimental** for now, the warning about programs that use the AE-5 through ALSA, the profile mark in the tray menu, and the rear speaker jack (with the Kraken X Lite plugged into it; not tried with real speakers, but taken as working). **Not tested yet:** the optical output with a receiver (see below) and the installed Flatpak.
 
 The interface is in **English and Spanish** (system language by default; change it in Profiles → Program).
 
@@ -190,21 +193,27 @@ While the optical output is on, PipeWire only uses the card's digital output, so
 
 ### First-run fixes
 
-On a fresh Ubuntu install the AE-5 Plus sometimes starts in the wrong mode or with no sound on the rear jack. The assistant checks the system and only proposes the fixes that are needed, all of them reversible from Diagnostics: force the AE-5 model (`options snd-hda-intel model=ae5` in `/etc/modprobe.d/ae5-plus.conf`, needs password and reboot), unmute the main output (the driver calls it «Front», but it is the card's rear jack, not the case's front panel), use the PipeWire output «Line Out / Speaker» (the «Headphones» outputs mute that main output), stop Ubuntu from restoring the cards' saved settings at startup (see below), and start with the session to keep the output settings that PipeWire resets.
+On a fresh Ubuntu install the AE-5 Plus sometimes starts in the wrong mode or with no sound on the rear jack. The assistant checks the system and only proposes the fixes that are needed, all of them reversible from Diagnostics: force the AE-5 model (`options snd-hda-intel model=ae5` in `/etc/modprobe.d/ae5-plus.conf`, needs password and reboot), unmute the main output (the driver calls it «Front», but it is the card's rear jack, not the case's front panel), use the PipeWire output «Line Out / Speaker» (the «Headphones» outputs mute that main output), stop Ubuntu from restoring the cards' saved settings at startup (undo by hand: `sudo systemctl unmask alsa-restore.service alsa-state.service`), turn off audio power saving, which causes the metallic sound and the whistling (see below), and start with the session to keep the output settings that PipeWire resets.
 
-### AE-5 whistling
+### Metallic sound and whistling: the cause
 
-If **"Enable InFX"** (the main switch of the microphone effects) is changed while the AE-5 is not playing anything, the card's processor gets stuck: the whole output whistles (fixed high-pitched tones) or goes silent until you restart the computer. While sound is playing it can be changed safely. We confirmed this on 21-12-2026 on the test PC; we don't know the exact cause inside the driver.
+**The cause is Linux audio power saving.** Ubuntu is set up to put sound cards to sleep after one second without use (`power_save=1` in the `snd_hda_intel` driver). On the AE-5, if an internal setting changes after that, the card's processor can get stuck, and one of these things happens:
 
-At startup Ubuntu restores the settings it saved at shutdown, while nothing is playing, so if that switch was on the card starts up whistling. Therefore AE-5 Control plays a moment of silence on the AE-5 while it changes that switch if the output is stopped (and does not change it if it cannot start the output), and the assistant offers to turn off Ubuntu's restore (`sudo systemctl unmask alsa-restore.service alsa-state.service` undoes it). If it is already happening, restart the computer.
+- The microphone voice, and sometimes all sound, comes out metallic, distorted or sped up.
+- The whole output whistles or goes silent until you restart the computer.
 
-### Metallic voice with the voice effects
+Patrick found it while testing on his PC. On 21-12-2026, changing "Enable InFX" (the main switch of the microphone effects) while nothing was playing was enough to break the card. On 22-12-2026, with power saving off, the same changes did not break it, not even with "Record what you hear" on or after a restart. We don't know exactly what fails inside the driver when the card wakes up.
 
-With the Linux driver, turning on "Enable InFX" makes the card's processor switch the microphone to 16 kHz and stop and restart two internal streams (`ca0132_alt_set_vipsource` in `ca0132.c`). We found on 21-12-2026 that if that switch is changed while the microphone is stopped, or a voice effect is turned on or off while it is on, the voice comes out metallic and distorted, even though the output sounds fine. Turning the switch off and on with the microphone open fixes it. So AE-5 Control opens the microphone and the output (without saving anything) while it changes the switch or a voice effect, and after a voice effect it turns the switch off and on. Each change takes about a second.
+**How to fix it.** On the First run page, apply "Turn off audio power saving". It asks for your password once, works without a restart and is kept at every startup. If the card is already whistling, restart afterwards. To do it by hand, without the app:
 
-**Why they are still experimental.** Later that day we saw the voice also turn metallic (sometimes sped up as well) at other moments: when `/proc/asound/card0/codec#0` is read (the app no longer reads it; it finds the card in `/sys/bus/hdaudio/devices`), when the app window opens and when a profile is loaded. The app restarts the switch in those cases, but that is not always enough. What has always worked is doing it by hand: if your voice sounds metallic, turn "Input effects on" off and on again on the Microphone page and check it with "Test".
+```
+echo 'options snd-hda-intel power_save=0' | sudo tee /etc/modprobe.d/ae5-ahorro.conf
+echo 0 | sudo tee /sys/module/snd_hda_intel/parameters/power_save
+```
 
-**One cause found (0.8.15).** On 21-12-2026 we saw on the test PC that having "Record what you hear" (What U Hear) on leaves the voice metallic; with it off, it has not happened again so far. In the driver that switch only opens or closes the input of a separate recording of the card, so we do not know why it affects the voice. The app never turns it on by itself and shows a warning next to the switch. If your voice sounds metallic, turn it off first.
+The setting affects every card that uses that driver, such as the one built into the motherboard and the graphics card's: they do not sleep either and use a little more power. Undo it from Diagnostics, or delete that file and restart.
+
+**If you prefer to keep power saving on,** AE-5 Control keeps the precautions of earlier versions: it opens the output and the microphone while it changes the voice effects and restarts their switch afterwards. They help, but are not always enough. With power saving off they are not needed and not used. In versions 0.8.10 and 0.8.15 we gave other causes, such as "Record what you hear"; with power saving off, that switch caused no trouble.
 
 ### Not supported (yet)
 
@@ -216,9 +225,9 @@ With the Linux driver, turning on "Enable InFX" makes the card's processor switc
 
 Download a package from the [latest release](https://github.com/lordgault/AE5Control/releases/latest).
 
-- **.deb:** `sudo apt install ./ae5-control_0.8.15-beta_all.deb` — remove with `sudo apt remove ae5-control`.
-- **AppImage:** `chmod +x AE-5_Control-0.8.15-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
-- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.15-beta-x86_64.flatpak`.
+- **.deb:** `sudo apt install ./ae5-control_0.8.20-beta_all.deb` — remove with `sudo apt remove ae5-control`.
+- **AppImage:** `chmod +x AE-5_Control-0.8.20-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
+- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.20-beta-x86_64.flatpak`.
 
 Requirements: Python 3.10+, PyGObject, GTK 4, libadwaita 1.5+, alsa-lib, PipeWire and WirePlumber.
 
