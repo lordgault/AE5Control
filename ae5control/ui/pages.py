@@ -848,8 +848,8 @@ class Diagnostico(Page):
     title = _("Diagnóstico")
     subtitle = _("Qué ve el sistema y qué ha cambiado el programa. Todo se puede deshacer.")
 
-    JACKS = {C.HP_JACK: _("Auriculares"), "Mic Jack": _("Micrófono"), "Line Out Front Jack": _("Altavoces delanteros"),
-             "Line Out CLFE Jack": _("Central y subgrave")}
+    JACKS = {C.HP_JACK: _("Auriculares (detrás, junto al micrófono)"), "Mic Jack": _("Micrófono (detrás)"),
+             "Line Out Front Jack": _("Altavoces (detrás)"), "Line Out CLFE Jack": _("Central y subgrave (detrás)")}
 
     def build(self):
         g = group(_("Tomas de la AE-5"), _("Lo que detecta la tarjeta en cada toma. En la de altavoces traseros, "
@@ -861,6 +861,9 @@ class Diagnostico(Page):
             row.add_suffix(self.jacks[name])
             g.add(row)
         if self.jacks:
+            row = Adw.ActionRow(title=_("Frontal de la torre"), subtitle=_("No funciona con el driver actual"))
+            row.add_suffix(Gtk.Label(label=_("no disponible"), css_classes=["dim-label"]))
+            g.add(row)
             self.add(g)
             GLib.timeout_add_seconds(1, self._jack_tick)
         self.state_group = self.add(group(_("Estado")))

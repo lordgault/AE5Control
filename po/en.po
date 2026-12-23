@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AE-5 Control\n"
 "Report-Msgid-Bugs-To: https://github.com/lordgault/AE5Control/issues\n"
-"POT-Creation-Date: 2026-12-23 05:15+0000\n"
+"POT-Creation-Date: 2026-12-23 05:32+0000\n"
 "PO-Revision-Date: 2026-12-20 10:00+0100\n"
 "Last-Translator: Claude (IA) para Patrick\n"
 "Language-Team: English\n"
@@ -77,7 +77,7 @@ msgstr "The AE-5 is not the default sound output."
 msgid "No se puede consultar PipeWire: {e}"
 msgstr "Cannot query PipeWire: {e}"
 
-#: ae5control/card.py:264 ae5control/ui/pages.py:916
+#: ae5control/card.py:264 ae5control/ui/pages.py:919
 msgid "sin datos"
 msgstr "no data"
 
@@ -114,7 +114,7 @@ msgstr "AE-5 model active: {a} · forced: {f}"
 msgid "Firmware: {f}"
 msgstr "Firmware: {f}"
 
-#: ae5control/card.py:278 ae5control/ui/pages.py:914
+#: ae5control/card.py:278 ae5control/ui/pages.py:917
 msgid "no encontrado"
 msgstr "not found"
 
@@ -396,7 +396,7 @@ msgid "Perfiles"
 msgstr "Profiles"
 
 #: ae5control/keeper.py:318 ae5control/ui/app.py:266 ae5control/ui/pages.py:18
-#: ae5control/ui/pages.py:298 ae5control/ui/pages.py:851
+#: ae5control/ui/pages.py:298
 msgid "Auriculares"
 msgstr "Headphones"
 
@@ -434,7 +434,7 @@ msgstr "pw-dump returned invalid data"
 msgid "PipeWire no muestra la tarjeta"
 msgstr "PipeWire does not show the card"
 
-#: ae5control/pipewire.py:355 ae5control/ui/pages.py:1054
+#: ae5control/pipewire.py:355 ae5control/ui/pages.py:1057
 msgid "Efectos por software"
 msgstr "Software effects"
 
@@ -695,7 +695,7 @@ msgstr "Profile \"{name}\" applied on {card}."
 msgid "{card} no está conectada. Los efectos del perfil quedan puestos para cuando la elijas."
 msgstr "{card} is not connected. The profile's effects are set for when you choose it."
 
-#: ae5control/ui/app.py:370 ae5control/ui/pages.py:1249
+#: ae5control/ui/app.py:370 ae5control/ui/pages.py:1252
 #, python-brace-format
 msgid "No se pudieron poner los efectos: {e}"
 msgstr "Could not start the effects: {e}"
@@ -1107,7 +1107,7 @@ msgstr "Optical output: {t}"
 msgid "No se pudo cambiar el paso directo: {e}"
 msgstr "Could not change passthrough: {e}"
 
-#: ae5control/ui/pages.py:377 ae5control/ui/pages.py:1069
+#: ae5control/ui/pages.py:377 ae5control/ui/pages.py:1072
 msgid "Efectos"
 msgstr "Effects"
 
@@ -1144,7 +1144,7 @@ msgid "Interruptor general de los efectos de salida"
 msgstr "Master switch for output effects"
 
 #: ae5control/ui/pages.py:393 ae5control/ui/pages.py:411
-#: ae5control/ui/pages.py:514 ae5control/ui/pages.py:1085
+#: ae5control/ui/pages.py:514 ae5control/ui/pages.py:1088
 msgid "Activado"
 msgstr "On"
 
@@ -1157,7 +1157,7 @@ msgid "Corte"
 msgstr "Crossover"
 
 #: ae5control/ui/pages.py:403 ae5control/ui/pages.py:410
-#: ae5control/ui/pages.py:1084
+#: ae5control/ui/pages.py:1087
 msgid "Ecualizador"
 msgstr "Equalizer"
 
@@ -1169,7 +1169,7 @@ msgstr "10 bands on the card's DSP, from −24 to +24 dB (driver range)."
 msgid "Preset de fábrica"
 msgstr "Factory preset"
 
-#: ae5control/ui/pages.py:414 ae5control/ui/pages.py:1087
+#: ae5control/ui/pages.py:414 ae5control/ui/pages.py:1090
 msgid "Poner a 0 dB"
 msgstr "Reset to 0 dB"
 
@@ -1193,7 +1193,7 @@ msgstr "Band frequencies: the usual ones, not verified (the driver does not repo
 msgid "La tarjeta no ha aceptado el cambio."
 msgstr "The card did not accept the change."
 
-#: ae5control/ui/pages.py:501 ae5control/ui/pages.py:851
+#: ae5control/ui/pages.py:501
 msgid "Micrófono"
 msgstr "Microphone"
 
@@ -1363,7 +1363,7 @@ msgstr ".json file exported from AE-5 Control"
 msgid "Activo"
 msgstr "Active"
 
-#: ae5control/ui/pages.py:637 ae5control/ui/pages.py:1151
+#: ae5control/ui/pages.py:637 ae5control/ui/pages.py:1154
 msgid "Modificado"
 msgstr "Modified"
 
@@ -1379,7 +1379,7 @@ msgstr "Export…"
 msgid "Guardar, exportar o borrar"
 msgstr "Save, export or delete"
 
-#: ae5control/ui/pages.py:658 ae5control/ui/pages.py:1111
+#: ae5control/ui/pages.py:658 ae5control/ui/pages.py:1114
 msgid "Nombre (p. ej. Juegos, Música, Cine)"
 msgstr "Name (e.g. Games, Music, Movies)"
 
@@ -1540,12 +1540,20 @@ msgid "Qué ve el sistema y qué ha cambiado el programa. Todo se puede deshacer
 msgstr "What the system sees and what this program has changed. Everything can be undone."
 
 #: ae5control/ui/pages.py:851
-msgid "Altavoces delanteros"
-msgstr "Front speakers"
+msgid "Auriculares (detrás, junto al micrófono)"
+msgstr "Headphones (rear, next to the microphone)"
+
+#: ae5control/ui/pages.py:851
+msgid "Micrófono (detrás)"
+msgstr "Microphone (rear)"
 
 #: ae5control/ui/pages.py:852
-msgid "Central y subgrave"
-msgstr "Center and subwoofer"
+msgid "Altavoces (detrás)"
+msgstr "Speakers (rear)"
+
+#: ae5control/ui/pages.py:852
+msgid "Central y subgrave (detrás)"
+msgstr "Center and subwoofer (rear)"
 
 #: ae5control/ui/pages.py:855
 msgid "Tomas de la AE-5"
@@ -1555,328 +1563,340 @@ msgstr "AE-5 jacks"
 msgid "Lo que detecta la tarjeta en cada toma. En la de altavoces traseros, la entrada de línea y la óptica no puede saberlo."
 msgstr "What the card detects in each jack. It cannot tell for the rear speakers, line in and optical jacks."
 
-#: ae5control/ui/pages.py:866 ae5control/ui/pages.py:1064
+#: ae5control/ui/pages.py:864
+msgid "Frontal de la torre"
+msgstr "PC case front panel"
+
+#: ae5control/ui/pages.py:864
+msgid "No funciona con el driver actual"
+msgstr "Does not work with the current driver"
+
+#: ae5control/ui/pages.py:865
+msgid "no disponible"
+msgstr "not available"
+
+#: ae5control/ui/pages.py:869 ae5control/ui/pages.py:1067
 msgid "Estado"
 msgstr "Status"
 
-#: ae5control/ui/pages.py:868
+#: ae5control/ui/pages.py:871
 msgid "Cambios del programa"
 msgstr "Changes made by the program"
 
-#: ae5control/ui/pages.py:868
+#: ae5control/ui/pages.py:871
 msgid "Arreglos del asistente que están aplicados."
 msgstr "Assistant fixes that are applied."
 
-#: ae5control/ui/pages.py:871
+#: ae5control/ui/pages.py:874
 msgid "Otros programas"
 msgstr "Other programs"
 
-#: ae5control/ui/pages.py:872
+#: ae5control/ui/pages.py:875
 msgid "Programas que usan la AE-5 por ALSA directamente, saltándose PipeWire."
 msgstr "Programs that use the AE-5 directly through ALSA, bypassing PipeWire."
 
-#: ae5control/ui/pages.py:874
+#: ae5control/ui/pages.py:877
 msgid "Herramientas"
 msgstr "Tools"
 
-#: ae5control/ui/pages.py:875
+#: ae5control/ui/pages.py:878
 msgid "Copiar informe"
 msgstr "Copy report"
 
-#: ae5control/ui/pages.py:875
+#: ae5control/ui/pages.py:878
 msgid "Para pegarlo cuando pidas ayuda"
 msgstr "To paste it when asking for help"
 
-#: ae5control/ui/pages.py:876
+#: ae5control/ui/pages.py:879
 msgid "Copiar"
 msgstr "Copy"
 
-#: ae5control/ui/pages.py:880
+#: ae5control/ui/pages.py:883
 msgid "Asistente de primer arranque"
 msgstr "First-run assistant"
 
-#: ae5control/ui/pages.py:880
+#: ae5control/ui/pages.py:883
 msgid "Revisa el sistema y propone los arreglos"
 msgstr "Checks the system and proposes fixes"
 
-#: ae5control/ui/pages.py:881
+#: ae5control/ui/pages.py:884
 msgid "Abrir"
 msgstr "Open"
 
-#: ae5control/ui/pages.py:895
+#: ae5control/ui/pages.py:898
 msgid "enchufado"
 msgstr "plugged in"
 
-#: ae5control/ui/pages.py:895
+#: ae5control/ui/pages.py:898
 msgid "nada enchufado"
 msgstr "nothing plugged in"
 
-#: ae5control/ui/pages.py:900
+#: ae5control/ui/pages.py:903
 msgid "Informe copiado."
 msgstr "Report copied."
 
-#: ae5control/ui/pages.py:911 ae5control/ui/pages.py:991
-#: ae5control/ui/pages.py:994
+#: ae5control/ui/pages.py:914 ae5control/ui/pages.py:994
+#: ae5control/ui/pages.py:997
 msgid "Tarjeta"
 msgstr "Card"
 
-#: ae5control/ui/pages.py:911
+#: ae5control/ui/pages.py:914
 msgid "no encontrada"
 msgstr "not found"
 
-#: ae5control/ui/pages.py:912
+#: ae5control/ui/pages.py:915
 msgid "Subsistema PCI"
 msgstr "PCI subsystem"
 
-#: ae5control/ui/pages.py:913
+#: ae5control/ui/pages.py:916
 msgid "Modelo AE-5"
 msgstr "AE-5 model"
 
-#: ae5control/ui/pages.py:913
+#: ae5control/ui/pages.py:916
 msgid "activo"
 msgstr "active"
 
-#: ae5control/ui/pages.py:913
+#: ae5control/ui/pages.py:916
 msgid "NO activo"
 msgstr "NOT active"
 
-#: ae5control/ui/pages.py:913
+#: ae5control/ui/pages.py:916
 msgid " · forzado"
 msgstr " · forced"
 
-#: ae5control/ui/pages.py:913
+#: ae5control/ui/pages.py:916
 msgid " · sin forzar"
 msgstr " · not forced"
 
-#: ae5control/ui/pages.py:915
+#: ae5control/ui/pages.py:918
 msgid "sin ruta"
 msgstr "no route"
 
-#: ae5control/ui/pages.py:916
+#: ae5control/ui/pages.py:919
 msgid "Ahorro de energía del audio"
 msgstr "Audio power saving"
 
-#: ae5control/ui/pages.py:916
+#: ae5control/ui/pages.py:919
 msgid "apagado"
 msgstr "off"
 
-#: ae5control/ui/pages.py:916
+#: ae5control/ui/pages.py:919
 msgid "encendido"
 msgstr "on"
 
-#: ae5control/ui/pages.py:917
+#: ae5control/ui/pages.py:920
 msgid "Empaquetado"
 msgstr "Packaging"
 
-#: ae5control/ui/pages.py:924
+#: ae5control/ui/pages.py:927
 msgid "Error"
 msgstr "Error"
 
-#: ae5control/ui/pages.py:924
+#: ae5control/ui/pages.py:927
 msgid "Aviso"
 msgstr "Warning"
 
-#: ae5control/ui/pages.py:937
+#: ae5control/ui/pages.py:940
 msgid "Deshacer"
 msgstr "Undo"
 
-#: ae5control/ui/pages.py:943 ae5control/ui/pages.py:980
+#: ae5control/ui/pages.py:946 ae5control/ui/pages.py:983
 msgid "Ninguno"
 msgstr "None"
 
-#: ae5control/ui/pages.py:943
+#: ae5control/ui/pages.py:946
 msgid "El programa no ha cambiado nada del sistema."
 msgstr "The program has not changed anything in the system."
 
-#: ae5control/ui/pages.py:962
+#: ae5control/ui/pages.py:965
 msgid "Sin datos"
 msgstr "No data"
 
-#: ae5control/ui/pages.py:962
+#: ae5control/ui/pages.py:965
 msgid "No se encuentra la AE-5."
 msgstr "The AE-5 was not found."
 
-#: ae5control/ui/pages.py:966
+#: ae5control/ui/pages.py:969
 #, python-brace-format
 msgid "OBS Studio: fuente «{name}» por ALSA"
 msgstr "OBS Studio: “{name}” source through ALSA"
 
-#: ae5control/ui/pages.py:967
+#: ae5control/ui/pages.py:970
 #, python-brace-format
 msgid "En la colección de escenas «{coll}». Si PipeWire usa la AE-5 a la vez, la fuente no puede abrirla y OBS puede quedarse colgado al cerrar. Bórrala y añade en su lugar «Captura de entrada de audio (PulseAudio)» con la AE-5; luego cierra OBS y vuelve a abrirlo."
 msgstr "In the “{coll}” scene collection. If PipeWire is using the AE-5 at the same time, the source cannot open it and OBS may hang when closing. Remove it and add an “Audio Input Capture (PulseAudio)” source with the AE-5 instead; then close OBS and open it again."
 
-#: ae5control/ui/pages.py:971
+#: ae5control/ui/pages.py:974
 msgid "la grabación"
 msgstr "the capture"
 
-#: ae5control/ui/pages.py:971
+#: ae5control/ui/pages.py:974
 msgid "la reproducción"
 msgstr "the playback"
 
-#: ae5control/ui/pages.py:972
+#: ae5control/ui/pages.py:975
 #, python-brace-format
 msgid "«{prog}» usa la AE-5 directamente"
 msgstr "“{prog}” is using the AE-5 directly"
 
-#: ae5control/ui/pages.py:973
+#: ae5control/ui/pages.py:976
 #, python-brace-format
 msgid "Proceso {pid}: tiene abierta {what} de la tarjeta por ALSA, sin pasar por PipeWire. Mientras tanto, otros programas pueden no poder usarla. Si el programa lo permite, elige en él PulseAudio o PipeWire."
 msgstr "Process {pid} has {what} of the card open through ALSA, bypassing PipeWire. Meanwhile, other programs may not be able to use it. If the program allows it, choose PulseAudio or PipeWire in it."
 
-#: ae5control/ui/pages.py:977
+#: ae5control/ui/pages.py:980
 msgid "Ningún programa usa la AE-5 saltándose PipeWire."
 msgstr "No program is using the AE-5 bypassing PipeWire."
 
-#: ae5control/ui/pages.py:979
+#: ae5control/ui/pages.py:982
 msgid "Desde el Flatpak solo se pueden revisar las escenas de OBS Studio, no los demás programas."
 msgstr "From the Flatpak only OBS Studio scenes can be checked, not other programs."
 
-#: ae5control/ui/pages.py:986
+#: ae5control/ui/pages.py:989
 msgid "Otras tarjetas"
 msgstr "Other cards"
 
-#: ae5control/ui/pages.py:987
+#: ae5control/ui/pages.py:990
 msgid "Volúmenes e interruptores de las demás tarjetas, con los nombres que les da su driver. La AE-5 tiene sus propias páginas."
 msgstr "Volumes and switches of the other cards, with the names their driver gives them. The AE-5 has its own pages."
 
-#: ae5control/ui/pages.py:1015
+#: ae5control/ui/pages.py:1018
 msgid "Controles"
 msgstr "Controls"
 
-#: ae5control/ui/pages.py:1020
+#: ae5control/ui/pages.py:1023
 msgid "Esta tarjeta no tiene controles que se puedan cambiar."
 msgstr "This card has no controls that can be changed."
 
-#: ae5control/ui/pages.py:1043
+#: ae5control/ui/pages.py:1046
 msgid "No hay más tarjetas de sonido."
 msgstr "There are no other sound cards."
 
-#: ae5control/ui/pages.py:1055
+#: ae5control/ui/pages.py:1058
 msgid "Para las tarjetas que no son la AE-5 (USB, HDMI…). Se hacen con filtros de PipeWire: se parecen a los de la AE-5, pero no son los mismos, y gastan algo de CPU."
 msgstr "For cards other than the AE-5 (USB, HDMI…). They are made with PipeWire filters: similar to the AE-5's, but not the same, and they use some CPU."
 
-#: ae5control/ui/pages.py:1065
+#: ae5control/ui/pages.py:1068
 msgid "Efectos por software activados"
 msgstr "Software effects on"
 
-#: ae5control/ui/pages.py:1072
+#: ae5control/ui/pages.py:1075
 msgid "Graves"
 msgstr "Bass"
 
-#: ae5control/ui/pages.py:1072
+#: ae5control/ui/pages.py:1075
 msgid "Realce por debajo de 100 Hz (parecido a X-Bass)"
 msgstr "Boost below 100 Hz (similar to X-Bass)"
 
-#: ae5control/ui/pages.py:1073
+#: ae5control/ui/pages.py:1076
 msgid "Voces"
 msgstr "Voices"
 
-#: ae5control/ui/pages.py:1073
+#: ae5control/ui/pages.py:1076
 msgid "Realce en 2,5 kHz (parecido a Dialog Plus)"
 msgstr "Boost at 2.5 kHz (similar to Dialog Plus)"
 
-#: ae5control/ui/pages.py:1074
+#: ae5control/ui/pages.py:1077
 msgid "Claridad"
 msgstr "Clarity"
 
-#: ae5control/ui/pages.py:1074
+#: ae5control/ui/pages.py:1077
 msgid "Realce de agudos desde 8 kHz (no es el Crystalizer)"
 msgstr "Treble boost from 8 kHz (not the Crystalizer)"
 
-#: ae5control/ui/pages.py:1075
+#: ae5control/ui/pages.py:1078
 msgid "Amplitud estéreo"
 msgstr "Stereo width"
 
-#: ae5control/ui/pages.py:1075
+#: ae5control/ui/pages.py:1078
 msgid "Abre el sonido estéreo (parecido a Surround)"
 msgstr "Widens stereo sound (similar to Surround)"
 
-#: ae5control/ui/pages.py:1077
+#: ae5control/ui/pages.py:1080
 msgid "Volumen igualado"
 msgstr "Volume leveling"
 
-#: ae5control/ui/pages.py:1078
+#: ae5control/ui/pages.py:1081
 msgid "Sube lo flojo y baja lo fuerte (parecido a Smart Volume)"
 msgstr "Raises quiet parts and lowers loud ones (similar to Smart Volume)"
 
-#: ae5control/ui/pages.py:1081
+#: ae5control/ui/pages.py:1084
 msgid "Nivel del volumen igualado"
 msgstr "Leveling level"
 
-#: ae5control/ui/pages.py:1084
+#: ae5control/ui/pages.py:1087
 msgid "10 bandas, de −12 a +12 dB."
 msgstr "10 bands, from −12 to +12 dB."
 
-#: ae5control/ui/pages.py:1110
+#: ae5control/ui/pages.py:1113
 msgid "Perfiles de esta tarjeta"
 msgstr "Profiles for this card"
 
-#: ae5control/ui/pages.py:1112
+#: ae5control/ui/pages.py:1115
 msgid "Guardar lo actual"
 msgstr "Save current settings"
 
-#: ae5control/ui/pages.py:1118
+#: ae5control/ui/pages.py:1121
 msgid "Perfiles de otras tarjetas"
 msgstr "Profiles for other cards"
 
-#: ae5control/ui/pages.py:1119
+#: ae5control/ui/pages.py:1122
 msgid "Al activar uno, el sonido pasa a su tarjeta con esos efectos."
 msgstr "Activating one moves the sound to its card with those effects."
 
-#: ae5control/ui/pages.py:1130
+#: ae5control/ui/pages.py:1133
 msgid "Escribe un nombre para el perfil."
 msgstr "Type a name for the profile."
 
-#: ae5control/ui/pages.py:1133
+#: ae5control/ui/pages.py:1136
 msgid "Elige antes la tarjeta en el botón de arriba."
 msgstr "First choose the card with the button at the top."
 
-#: ae5control/ui/pages.py:1137
+#: ae5control/ui/pages.py:1140
 #, python-brace-format
 msgid "Perfil «{name}» guardado para {card}."
 msgstr "Profile \"{name}\" saved for {card}."
 
-#: ae5control/ui/pages.py:1146
+#: ae5control/ui/pages.py:1149
 #, python-brace-format
 msgid "Se guardan para: {card}"
 msgstr "Saved for: {card}"
 
-#: ae5control/ui/pages.py:1147
+#: ae5control/ui/pages.py:1150
 msgid "Elige otra tarjeta en el botón de arriba para crear sus perfiles."
 msgstr "Choose another card with the button at the top to create its profiles."
 
-#: ae5control/ui/pages.py:1151
+#: ae5control/ui/pages.py:1154
 msgid "En uso"
 msgstr "In use"
 
-#: ae5control/ui/pages.py:1161
+#: ae5control/ui/pages.py:1164
 msgid "Activar"
 msgstr "Apply"
 
-#: ae5control/ui/pages.py:1163
+#: ae5control/ui/pages.py:1166
 msgid "Guardar aquí"
 msgstr "Save here"
 
-#: ae5control/ui/pages.py:1174
+#: ae5control/ui/pages.py:1177
 #, python-brace-format
 msgid "Perfil «{name}» actualizado con los valores actuales."
 msgstr "Profile \"{name}\" updated with the current values."
 
-#: ae5control/ui/pages.py:1258
+#: ae5control/ui/pages.py:1261
 msgid "PipeWire no muestra ninguna salida."
 msgstr "PipeWire shows no output."
 
-#: ae5control/ui/pages.py:1260
+#: ae5control/ui/pages.py:1263
 msgid "La salida es ahora la AE-5, que usa sus propios efectos (páginas Efectos y Ecualizador). Estos se aplican cuando eliges otra tarjeta en el botón de arriba."
 msgstr "The output is now the AE-5, which uses its own effects (Effects and Equalizer pages). These apply when you choose another card with the button at the top."
 
-#: ae5control/ui/pages.py:1263
+#: ae5control/ui/pages.py:1266
 #, python-brace-format
 msgid "Se aplican a: {name}"
 msgstr "Applied to: {name}"
 
-#: ae5control/ui/pages.py:1265
+#: ae5control/ui/pages.py:1268
 #, python-brace-format
 msgid "Se aplicarán a: {name}"
 msgstr "Will apply to: {name}"
