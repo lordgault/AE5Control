@@ -8,6 +8,8 @@ Arranca con la sesión. Hace tres cosas:
 2. Cada 2 segundos: si PipeWire ha apagado la detección automática al cambiar
    de ruta o de perfil (Registro, Entradas 14 y 15), vuelve a poner los dos
    controles. Con la detección encendida no interviene.
+   También corrige lo que hace PipeWire al desenchufar y enchufar: elegir una
+   salida «Auriculares / …», que silencia la toma trasera (Registro, Entrada 107).
 3. Cada 10 segundos guarda el estado de los controles de sonido, para poder
    recuperarlo en el próximo inicio («lo último que dejé»).
 Además pone el icono en la bandeja con su menú.
@@ -24,7 +26,7 @@ from pathlib import Path
 from gi.repository import GLib
 
 from . import config, infx, pipewire, profiles, softfx, spdif, system
-from .card import Card, OUTPUT_SELECT, AUTO_DETECT, MIC_BOOST, outputs_ok
+from .card import Card, OUTPUT_SELECT, AUTO_DETECT, FRONT_SW, MIC_BOOST, outputs_ok
 from .i18n import _
 
 INTERVAL = 2
@@ -106,7 +108,7 @@ def load_startup(card, cfg, pending=None):
     if what.startswith("profile:"):
         name = what[len("profile:"):]
         try:
-            failed = profiles.apply(card, name)
+            failed = profiles.apply(card, name, everything=True)
         except (OSError, ValueError):
             return _("no se encuentra el perfil «{name}»").format(name=name)
         # Los efectos de voz no van en los perfiles: se reponen como se dejaron.
@@ -114,7 +116,7 @@ def load_startup(card, cfg, pending=None):
             last = json.loads(last_state_file().read_text())
         except (OSError, ValueError):
             last = {}
-        for n in [infx.NAME] + [k for k in profiles.NOT_IN_PROFILES if k != infx.NAME]:
+        for n in profiles.NOT_IN_PROFILES:
             v = last.get(n)
             if v is not None and not card.set(n, v) and n == infx.NAME:
                 pending[n] = v
@@ -164,6 +166,8 @@ class Keeper:
         self.pending = {}           # controles que no se pudieron poner al iniciar (solo «Enable InFX»)
         self.pending_tries = 0
         self.menu_sig = None
+        self.jacks = None           # tomas enchufadas en la última pasada
+        self.route_tries = 0
         self.loop = GLib.MainLoop()
 
     # ----- tarjeta -----
@@ -174,6 +178,7 @@ class Keeper:
                 return True
             self.first = True
             profiles.ensure_default(self.card)
+            profiles.ensure_factory(self.card)
         cfg = config.load()
         try:
             if self.first:
@@ -183,7 +188,7 @@ class Keeper:
             if not outputs_ok(self.card, cfg):
                 apply_outputs(self.card, cfg)
                 log(_("PipeWire había restablecido los ajustes: vueltos a poner."))
-                infx.reset(self.card)   # PipeWire también descoloca el micro (Entrada 70)
+            self._keep_sound()
             if self.pending and self.tick % 5 == 0:
                 self.pending_tries += 1
                 for n, v in list(self.pending.items()):
@@ -221,14 +226,38 @@ class Keeper:
             self.card = None
         return True
 
+    ROUTE_TRIES = 5
+
+    def _keep_sound(self):
+        """Tras enchufar o desenchufar: la salida que suena y la ganancia del micro."""
+        jacks = dict(self.card.jacks())
+        if jacks != self.jacks:
+            if self.jacks and jacks.get("Mic Jack") and not self.jacks.get("Mic Jack"):
+                # El driver rehace la entrada al enchufar y la ganancia puede perderse, como en la Entrada 86.
+                GLib.timeout_add(1500, lambda: (self.card and self.card.refresh_mic_boost(), False)[1])
+            self.jacks, self.route_tries = jacks, 0
+        # «Front» apagado cuesta poco de leer; solo entonces se pregunta a PipeWire por qué.
+        if self.card.get(FRONT_SW, True):
+            self.route_tries = 0
+        elif self.route_tries < self.ROUTE_TRIES:
+            self.route_tries += 1
+            pw = pipewire.state(self.card.index)
+            if pw.headphones_route and not pw.digital and pipewire.use_lineout(pw):
+                log(_("PipeWire había elegido una salida «Auriculares», que no suena: puesta «Línea de salida / Altavoz»."))
+                GLib.timeout_add(700, self._after_route)     # cambiar de ruta restablece «Output Select»
+
+    def _after_route(self):
+        cfg = config.load()
+        if self.card is not None and self.card.ok and not outputs_ok(self.card, cfg):
+            apply_outputs(self.card, cfg)
+        return False
+
     def _initial(self):
         cfg = config.load()
         apply_outputs(self.card, cfg)
         if cfg.get("keeper_mic_boost"):
             self.card.set(MIC_BOOST, cfg["keeper_mic_boost"])
         log(_("Inicio: ajustes de salida aplicados; opciones de sonido: ") + load_startup(self.card, cfg, self.pending) + ".")
-        if not self.pending.get(infx.NAME) and not infx.reset(self.card):
-            log(_("No se pudo reiniciar «{name}» sin riesgo: se deja como está.").format(name=infx.NAME))
         self.card.refresh_mic_boost()
         if cfg.get("startup_window") and self.first_start:
             open_window()
@@ -240,18 +269,23 @@ class Keeper:
 
     # ----- menú de la bandeja -----
     def _menu_signature(self, cfg):
-        """Lo que decide las marcas del menú y no son controles de la tarjeta."""
-        return (cfg.get("active_profile", ""), json.dumps(cfg.get("soft_active") or {}, sort_keys=True),
+        """Lo que decide las marcas del menú."""
+        return (cfg.get("active_profile", ""), profiles.current(self.card), json.dumps(cfg.get("softfx") or {}, sort_keys=True), json.dumps(cfg.get("soft_active") or {}, sort_keys=True),
                 tuple(profiles.list_profiles()), cfg.get("output_mode"))
 
     def menu(self):
         from .tray import MenuItem
         c = self.card
         ok = bool(c and c.ok)
-        cfg = config.load()
-        active = cfg.get("active_profile", "")
-        prof_items = [MenuItem(n, callback=lambda n=n: self._profile(n), toggle="radio", checked=(n == active),
-                               enabled=ok) for n in profiles.list_profiles()]
+        # Con el perfil modificado no se marca ninguno.
+        name, modified = profiles.current(c)
+        active = None if modified else name
+        prof_items = []
+        for _theme, title, items in profiles.by_theme():
+            if items:
+                prof_items.append(MenuItem(title, enabled=False))
+                prof_items += [MenuItem(n, callback=lambda n=n: self._profile(n), toggle="radio",
+                                        checked=(n == active), enabled=ok) for n, _note in items]
         cur = None if self._output_is_ae5() else softfx.current_output()
         soft = [e for _c, _l, entries in profiles.soft_groups((cur.name, cur.description) if cur else None)
                 for e in entries]
@@ -259,7 +293,7 @@ class Keeper:
             prof_items.append(MenuItem(separator=True))
             prof_items += [MenuItem(f"{e['name']} · {e['label']}",
                                     callback=lambda e=e: profiles.soft_apply(e, c.index if ok else None),
-                                    toggle="radio", checked=profiles.soft_is_active(e))
+                                    toggle="radio", checked=self._soft_checked(e, cur))
                            for e in soft]
         prof_items = prof_items or [MenuItem(_("(no hay perfiles)"), enabled=False)]
         out = c.get(OUTPUT_SELECT) if ok else None
@@ -290,6 +324,12 @@ class Keeper:
             MenuItem(separator=True),
             MenuItem(_("Salir (hasta el próximo inicio de sesión)"), callback=self.loop.quit),
         ]
+
+    @staticmethod
+    def _soft_checked(entry, cur):
+        if cur is None or entry["card"] != cur.name:
+            return profiles.soft_is_active(entry)
+        return profiles.soft_current(cur.name) == ("" if entry.get("flat") else entry["name"], False)
 
     def _profile(self, name):
         profiles.apply(self.card, name)

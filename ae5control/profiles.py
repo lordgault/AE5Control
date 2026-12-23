@@ -9,6 +9,7 @@ import json
 import re
 
 from . import alsa, config
+from .card import EQ_BANDS, EQ_ON, EQ_PRESET, EQ_PRESETS, EQ_ZERO, eq_curve
 from .i18n import _
 
 # Controles que entran en un perfil (si la tarjeta los tiene).
@@ -71,6 +72,13 @@ def capture(card):
 def save(card, name):
     ctrls = {n: v for n, v in capture(card).items() if n not in NOT_IN_PROFILES}
     data = {"name": name, "version": 1, "controls": ctrls}
+    if exists(name):         # un predeterminado cambiado por el usuario sigue en su tema
+        try:
+            fid = load(name).get("factory")
+        except (OSError, ValueError):
+            fid = None
+        if fid:
+            data["factory"] = fid
     _file(name).write_text(json.dumps(data, indent=2, ensure_ascii=False))
 
 
@@ -88,23 +96,111 @@ def _fits(card, name, value):
     return True
 
 
-def apply(card, name):
+def _already(card, name, value):
+    """True si la tarjeta ya tiene ese valor y no hace falta escribirlo. El
+    preset cuenta con las bandas, porque ponerlo las deja a 0 dB."""
+    return card.get(name) == value and (
+        name != EQ_PRESET or all(card.get(b, EQ_ZERO) == EQ_ZERO for b in EQ_BANDS))
+
+
+def apply(card, name, everything=False):
+    """Pone un perfil. Devuelve los controles que no se han podido poner.
+
+    Solo escribe lo que cambia: el driver vuelve a mandar cada valor al chip
+    aunque sea el mismo, y tantas órdenes seguidas le llenan la cola (Registro,
+    Entrada 110). Si ese perfil ya estaba puesto, manda otra vez los efectos y
+    el ecualizador, por si el chip perdió alguno; el interruptor general no,
+    porque corta el sonido unos 40 ms (medido, Entrada 111). Con `everything`,
+    todo."""
     data = load(name)
+    again = current(card) == (name, False)
+    failed = []
     # Los perfiles guardados antes de la 0.8.10 pueden llevar «Enable InFX»: se ignora.
-    failed = [n for n, v in data.get("controls", {}).items()
-              if v is not None and n not in NOT_IN_PROFILES and _fits(card, n, v) and not card.set(n, v)]
-    # Cambiar los controles del procesador deja la voz metálica si los efectos
-    # de voz están encendidos; reiniciar su interruptor lo arregla (Entrada 69).
-    from . import infx
-    infx.reset(card)
+    ctrls = data.get("controls", {})
+    for n, v in ctrls.items():
+        if v is None or n in NOT_IN_PROFILES or not _fits(card, n, v):
+            continue
+        resend = everything or (again and n.startswith(("FX: ", "EQ Band")))
+        if not resend and n == EQ_PRESET and card.get(n) == v == "Flat":
+            # Sin preset por medio basta con las bandas: las que el perfil no lleva, a 0 dB.
+            failed += [b for b in EQ_BANDS if card.get(b, EQ_ZERO) != EQ_ZERO and b not in ctrls
+                       and not card.set(b, EQ_ZERO)]
+            continue
+        if not resend and _already(card, n, v):
+            continue
+        if not card.set(n, v):
+            failed.append(n)
     card.refresh_mic_boost()   # al cambiar de perfil el micro perdía volumen (Entrada 86)
     return failed
 
 
+OUTFX = "Enable OutFX Playback Switch"
+EFFECTS = ("Surround", "Crystalizer", "Dialog Plus", "Smart Volume", "X-Bass")
+
+
+def _sounding(ctrls):
+    """Los controles, sin lo que no se oye: la intensidad de un efecto apagado,
+    el preset del ecualizador apagado o, sin «Efectos activados», todos los
+    efectos (en ca0132.c, ese interruptor los apaga)."""
+    out = {n: v for n, v in ctrls.items() if n != OUTFX and not n.startswith(("FX: ", "EQ Band"))}
+    general = ctrls.get(OUTFX, True)
+    for fx in EFFECTS:
+        if general and ctrls.get(f"FX: {fx} Playback Switch"):
+            out.update({n: v for n, v in ctrls.items() if n.startswith(f"FX: {fx} ")})
+    eq = general and ctrls.get(EQ_ON)
+    out["curva"] = [float(v) for v in eq_curve(ctrls.get)] if eq else [0.0] * len(EQ_BANDS)
+    return out
+
+
+def matches(card, name, now=None):
+    """True si poner ese perfil no cambiaría lo que se oye ahora."""
+    try:
+        ctrls = load(name).get("controls", {})
+    except (OSError, ValueError):
+        return False
+    now = capture(card) if now is None else now
+    after = dict(now)
+    if ctrls.get(EQ_PRESET):
+        after.update({n: EQ_ZERO for n in EQ_BANDS if n in now})     # lo que hace Card.set con un preset
+    after.update({n: v for n, v in ctrls.items()
+                  if n in now and v is not None and n not in NOT_IN_PROFILES and _fits(card, n, v)})
+    return _sounding(after) == _sounding(now)
+
+
+def _which(active, names, is_on):
+    """(nombre, modificado): el perfil puesto si sigue igual; si no, otro que
+    coincida con lo que hay; si no hay ninguno, el puesto, ya modificado."""
+    order = ([active] if active in names else []) + [n for n in names if n != active]
+    for n in order:
+        if is_on(n):
+            return n, False
+    return (active, True) if active in names else (None, False)
+
+
+def current(card):
+    """(perfil de la AE-5 que está puesto o None, True si se ha cambiado algo desde entonces)."""
+    active = config.load().get("active_profile", "")
+    if card is None or not card.ok:
+        return active or None, False
+    now = capture(card)
+    # Los del usuario antes que los predeterminados, si coinciden varios.
+    names = [n for _theme, _title, items in reversed(by_theme()) for n, _note in items]
+    return _which(active, names, lambda n: matches(card, n, now))
+
+
 def delete(name):
-    f = _file(name)
-    if f.exists():
-        f.unlink()
+    """Borra el perfil y quita sus referencias de la configuración."""
+    _file(name).unlink(missing_ok=True)
+    cfg = config.load()
+    if cfg.get("active_profile") == name:
+        cfg["active_profile"] = ""
+    if cfg.get("startup_load") == f"profile:{name}":
+        cfg["startup_load"] = "last"
+    config.save(cfg)
+
+
+def exists(name):
+    return _file(name).exists()
 
 
 def export(name, dest):
@@ -115,7 +211,13 @@ def import_file(src):
     data = json.loads(src.read_text())
     if "controls" not in data:
         raise ValueError(_("El archivo no es un perfil de AE-5 Control."))
-    name = data.get("name") or src.stem
+    base = name = data.get("name") or src.stem
+    n = 2
+    while exists(name):      # no pisar un perfil que ya está
+        name = f"{base} {n}"
+        n += 1
+    data["name"] = name
+    data.pop("factory", None)     # lo importado va con los del usuario
     _file(name).write_text(json.dumps(data, indent=2, ensure_ascii=False))
     return name
 
@@ -134,6 +236,151 @@ def ensure_default(card):
             ctrls[n] = "Flat"
     (folder() / "Plano.json").write_text(json.dumps(
         {"name": "Plano", "version": 1, "controls": ctrls}, indent=2, ensure_ascii=False))
+
+
+# ----- perfiles predeterminados (versión 0.8.25) -----
+# Música: las curvas de fábrica del driver, que según ca0132.c salen del programa
+# de Windows de la Sound Blaster Z, más marcadas (_strong). Lo demás: niveles de fábrica de los efectos en
+# ca0132.c (la combinación es propia) y, en «Disparos», la curva para unos Razer
+# Nari de https://windowsreport.com/equalizer-settings-gaming/ (23-12-2026).
+
+FACTORY_LEVELS = {"Surround": 67, "Crystalizer": 65, "Dialog Plus": 50, "Smart Volume": 74, "X-Bass": 50}
+
+
+def _fx(*on, preset=None, bands=None, extra=None):
+    """Controles de un perfil: encendidos los efectos de `on`, apagado el resto."""
+    ctrls = {"Enable OutFX Playback Switch": True}
+    for fx in ("Surround", "Crystalizer", "Dialog Plus", "Smart Volume", "X-Bass"):
+        ctrls[f"FX: {fx} Playback Switch"] = fx in on
+        if fx in on:
+            ctrls[f"FX: {fx} Playback Volume"] = FACTORY_LEVELS[fx]
+    ctrls.update(extra or {})
+    ctrls["FX: Equalizer Playback Switch"] = bool(preset or bands)
+    ctrls[EQ_PRESET] = preset or "Flat"
+    ctrls.update({n: EQ_ZERO + db for n, db in zip(EQ_BANDS, bands or [])})
+    return ctrls
+
+
+MUSIC = {"rock": "Rock", "pop": "Pop", "jazz": "Jazz", "classical": "Classical", "dance": "Dance", "vocal": "Vocal"}
+MAX_BOOST = 6     # dB; lo más que sube una banda en los presets del driver
+
+
+def _strong(preset):
+    """La curva de un preset con el doble de contraste, en dB enteros.
+
+    Con las originales, los perfiles de música sonaban casi igual entre sí
+    (Registro, Entradas 111 y 113). Se centra en 0 dB para que todos suenen a
+    un volumen parecido, y ninguna banda sube más de MAX_BOOST."""
+    curve = [2 * db for db in EQ_PRESETS[preset]]
+    middle = sum(curve) / len(curve)
+    return [min(MAX_BOOST, round(db - middle)) for db in curve]
+
+
+def factory_profiles():
+    """{identificador: (nombre, controles)} de los perfiles predeterminados."""
+    return {
+        "rock": (_("Rock"), _fx(bands=_strong(MUSIC["rock"]))),
+        "pop": (_("Pop"), _fx(bands=_strong(MUSIC["pop"]))),
+        "jazz": (_("Jazz"), _fx(bands=_strong(MUSIC["jazz"]))),
+        "classical": (_("Clásica"), _fx(bands=_strong(MUSIC["classical"]))),
+        "dance": (_("Electrónica"), _fx(bands=_strong(MUSIC["dance"]))),
+        "vocal": (_("Voz"), _fx(bands=_strong(MUSIC["vocal"]))),
+        "games": (_("Juegos"), _fx("Surround", "Crystalizer", "X-Bass")),
+        "shooters": (_("Disparos"), _fx("Surround", "Crystalizer", bands=[2, 1, 0, 0, 2, 2, 3, 3, 4, 4])),
+        "movies": (_("Cine"), _fx("Surround", "Dialog Plus", "X-Bass")),
+        "night": (_("Noche"), _fx("Smart Volume", "Dialog Plus", extra={"FX: Smart Volume Setting": "Night"})),
+    }
+
+
+# Temas de la página Perfiles y los predeterminados de cada uno, en su orden.
+THEMES = (("games", ("games", "shooters")),
+          ("music", ("rock", "pop", "jazz", "classical", "dance", "vocal")),
+          ("movies", ("movies", "night")))
+
+
+def theme_titles():
+    return {"games": _("Videojuegos"), "music": _("Música"), "movies": _("Cine y noche"),
+            "user": _("Perfiles de usuario")}
+
+
+def factory_notes():
+    return {
+        "rock": _("Más agudos"), "pop": _("Agudos muy marcados"), "jazz": _("Más medios y agudos"),
+        "classical": _("Más graves y algo de agudos"), "dance": _("Más graves y agudos"),
+        "vocal": _("Más medios, menos graves"), "games": _("Envolvente, detalle y graves"),
+        "shooters": _("Realza los pasos, sin refuerzo de graves"), "movies": _("Envolvente, diálogos y graves"),
+        "night": _("Volumen igualado y diálogos claros"),
+    }
+
+
+def by_theme():
+    """Los perfiles por temas: [(tema, título, [(nombre, descripción)])]. Los
+    del usuario van al final, aunque no haya ninguno; los demás temas, solo si
+    les queda algún perfil."""
+    factory, notes, titles = factory_profiles(), factory_notes(), theme_titles()
+    known = {fid for _theme, ids in THEMES for fid in ids}
+    found, user = {}, []
+    for name in list_profiles():
+        try:
+            data = load(name)
+        except (OSError, ValueError):
+            continue
+        fid = data.get("factory")
+        if fid not in known:
+            user.append((name, ""))
+            continue
+        # Si el usuario lo ha cambiado, la descripción ya no vale.
+        same = data.get("controls", {}).items() <= factory[fid][1].items()
+        found.setdefault(fid, []).append((name, notes[fid] if same else ""))
+    out = []
+    for theme, ids in THEMES:
+        items = [e for fid in ids for e in found.get(fid, [])]
+        if items:
+            out.append((theme, titles[theme], items))
+    return out + [("user", titles["user"], user)]
+
+
+def _write_factory(card, fid, name, ctrls):
+    _file(name).write_text(json.dumps(
+        {"name": name, "version": 1, "factory": fid, "controls": {n: v for n, v in ctrls.items() if card.has(n)}},
+        indent=2, ensure_ascii=False))
+
+
+def _update_old(card, done):
+    """Pone al día los predeterminados de las 0.8.25 de prueba: los primeros no
+    llevaban la marca «factory» y los de música tenían la curva original. Solo
+    si siguen sin cambios: con ese nombre podría haber uno del usuario."""
+    def here(ctrls):
+        return {n: v for n, v in ctrls.items() if card.has(n)}
+    for fid, (name, ctrls) in factory_profiles().items():
+        if fid not in done or not exists(name):
+            continue
+        try:
+            data = load(name)
+        except (OSError, ValueError):
+            continue
+        found = data.get("controls")
+        if (fid in MUSIC and found == here(_fx(preset=MUSIC[fid]))) or ("factory" not in data and found == here(ctrls)):
+            _write_factory(card, fid, name, ctrls)
+
+
+def ensure_factory(card):
+    """Añade los perfiles predeterminados que falten, una sola vez cada uno: si
+    el usuario borra uno no vuelve, y si ya tiene otro con ese nombre no se toca."""
+    if not card.ok:
+        return
+    cfg = config.load()
+    done = list(cfg["factory_profiles"])
+    _update_old(card, done)
+    new = {k: v for k, v in factory_profiles().items() if k not in done}
+    if not new:
+        return
+    taken = {n.casefold() for n in list_profiles()}
+    for fid, (name, ctrls) in new.items():
+        if name.casefold() not in taken and not exists(name):
+            _write_factory(card, fid, name, ctrls)
+    cfg["factory_profiles"] = done + list(new)
+    config.save(cfg)
 
 
 # ----- perfiles de los efectos por software (otras tarjetas) -----
@@ -199,6 +446,30 @@ def soft_active(card_name):
     return (config.load().get("soft_active") or {}).get(card_name)
 
 
+def _soft_values(entry):
+    from . import softfx
+    if entry.get("flat"):
+        values = softfx.DEFAULTS
+    else:
+        values = json.loads(entry["path"].read_text()).get("softfx") or {}
+    return {k: (list(v) if isinstance(v, list) else v) for k, v in values.items() if k in SOFTFX_KEYS}
+
+
+def soft_current(card_name):
+    """Como current(), para los efectos por software de una tarjeta. «Plano» es ""."""
+    from . import softfx
+    now = softfx.settings()
+    entries = {_key(e): e for e in [soft_flat(card_name, "")] + soft_list(card_name)}
+
+    def is_on(key):
+        try:
+            return softfx.controls(dict(now, enabled=True, **_soft_values(entries[key]))) == softfx.controls(now)
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+
+    return _which(soft_active(card_name), list(entries), is_on)
+
+
 def soft_is_active(entry):
     return soft_active(entry["card"]) == _key(entry)
 
@@ -227,13 +498,8 @@ def soft_apply(entry, ae5_index):
     """Pone los efectos del perfil, los activa y manda el sonido a su tarjeta
     (si está conectada). Devuelve (ok, error)."""
     from . import pipewire, softfx
-    if entry.get("flat"):
-        values = {k: (list(v) if isinstance(v, list) else v)
-                  for k, v in softfx.DEFAULTS.items() if k in SOFTFX_KEYS}
-    else:
-        values = (json.loads(entry["path"].read_text()).get("softfx") or {})
     s = softfx.settings()
-    s.update({k: v for k, v in values.items() if k in SOFTFX_KEYS})
+    s.update(_soft_values(entry))
     s["enabled"] = True
     softfx.save_settings(s)
     _set_active(entry["card"], _key(entry))

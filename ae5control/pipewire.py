@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Consultas a PipeWire con pw-dump y wpctl (solo lectura, salvo el volumen).
+"""Consultas a PipeWire con pw-dump y wpctl .
 
-El programa NO cambia rutas ni perfiles de PipeWire: un `pw-cli set-param ...
-Route` a ciegas pasó la tarjeta a S/PDIF (Registro, Entrada 15). Si la ruta
-no es la buena, se le dice al usuario cómo elegirla en GNOME.
+Se cambian el volumen, el silencio, la tarjeta predeterminada y una sola ruta
+(use_lineout). Nunca con `pw-cli set-param ... Route` a ciegas, que pasó la
+tarjeta a S/PDIF (Registro, Entrada 15).
 """
 
 import json
@@ -13,6 +13,10 @@ from . import system
 from .i18n import _
 
 
+# La ruta que hace sonar la toma trasera. Las «Auriculares / …» silencian «Front».
+LINEOUT = "analog-output-lineout;output-speaker"
+
+
 class PwState:
     def __init__(self):
         self.ok = False
@@ -20,11 +24,15 @@ class PwState:
         self.device_id = None
         self.sink_id = None
         self.sink_name = ""
+        self.sink_label = ""      # nombre para enseñar
         self.source_id = None
         self.source_name = ""
+        self.source_label = ""
         self.routes = []          # nombres de rutas activas de salida
+        self.lineout_index = None  # número de la ruta «Línea de salida / Altavoz»
         self.profile = ""
         self.default_sink = False
+        self.sink_muted = False
 
     @property
     def lineout_route(self):
@@ -40,7 +48,7 @@ class PwState:
         return any("headphones" in r.split(";")[0] for r in self.routes)
 
 
-def _card_of(props):
+def card_of(props):
     for key in ("api.alsa.card", "alsa.card", "api.alsa.pcm.card"):
         if key in props:
             try:
@@ -50,24 +58,31 @@ def _card_of(props):
     return None
 
 
+def dump():
+    """Objetos de PipeWire (pw-dump). Devuelve (lista, error)."""
+    code, out, err = system.run(["pw-dump"], timeout=10)
+    if code != 0:
+        return [], err.strip() or _("pw-dump no está disponible")
+    try:
+        return json.loads(out), ""
+    except ValueError:
+        return [], _("pw-dump devolvió datos no válidos")
+
+
 def state(card_index):
     st = PwState()
     if system.simulated():
         st.ok, st.device_id, st.sink_id, st.source_id = True, 48, 61, 62
         st.sink_name = "alsa_output.pci-0000_03_00.0.analog-stereo"
         st.source_name = "alsa_input.pci-0000_03_00.0.analog-stereo"
+        st.sink_label = st.source_label = "Sound BlasterX AE-5 Plus Estéreo analógico"
         from . import spdif
         st.routes, st.default_sink = ["analog-output-lineout;output-speaker"], True
         st.profile = spdif.device(card_index)[2]
+        st.sink_muted = 61 in _sim_muted
         return st
-    code, out, err = system.run(["pw-dump"], timeout=10)
-    if code != 0:
-        st.error = err.strip() or _("pw-dump no está disponible")
-        return st
-    try:
-        objs = json.loads(out)
-    except ValueError:
-        st.error = _("pw-dump devolvió datos no válidos")
+    objs, st.error = dump()
+    if st.error:
         return st
     default_sink_name = ""
     for o in objs:
@@ -81,12 +96,14 @@ def state(card_index):
         info = o.get("info") or {}
         props = info.get("props") or {}
         if o.get("type") == "PipeWire:Interface:Device" and props.get("device.api") == "alsa" \
-                and _card_of(props) == card_index:
+                and card_of(props) == card_index:
             st.device_id = o.get("id")
             params = info.get("params") or {}
             for r in params.get("Route") or []:
                 if r.get("direction") == "Output":
                     st.routes.append(r.get("name", ""))
+            st.lineout_index = next((r.get("index") for r in params.get("EnumRoute") or []
+                                     if r.get("direction") == "Output" and r.get("name") == LINEOUT), None)
             for p in params.get("Profile") or []:
                 st.profile = p.get("name", "")
     for o in objs:
@@ -95,14 +112,15 @@ def state(card_index):
         if o.get("type") != "PipeWire:Interface:Node":
             continue
         same = (st.device_id is not None and props.get("device.id") == st.device_id) or \
-               _card_of(props) == card_index
+               card_of(props) == card_index
         if not same:
             continue
         mc = props.get("media.class", "")
         if mc == "Audio/Sink" and st.sink_id is None:
-            st.sink_id, st.sink_name = o.get("id"), props.get("node.name", "")
+            st.sink_id, st.sink_name, st.sink_label = o.get("id"), props.get("node.name", ""), _label(props)
+            st.sink_muted = _node_volume(info)[1]
         elif mc == "Audio/Source" and st.source_id is None:
-            st.source_id, st.source_name = o.get("id"), props.get("node.name", "")
+            st.source_id, st.source_name, st.source_label = o.get("id"), props.get("node.name", ""), _label(props)
     st.default_sink = bool(st.sink_name) and st.sink_name == default_sink_name
     st.ok = st.device_id is not None
     if not st.ok:
@@ -110,13 +128,24 @@ def state(card_index):
     return st
 
 
-_sim_vol = {"sink": 0.83, "source": 1.0}
+_sim_vol = {61: 0.83}       # las que no estén, al 100 %
+_sim_muted = set()
+
+
+def _node_volume(info):
+    """(volumen, silencio) de un nodo de pw-dump. wpctl enseña la raíz cúbica
+    del valor que guarda PipeWire: 0,125 es un 50 %."""
+    for p in (info.get("params") or {}).get("Props") or []:
+        if "mute" in p or "channelVolumes" in p:
+            raw = max(p.get("channelVolumes") or [p.get("volume", 1.0)])
+            return round(raw ** (1 / 3), 2), bool(p.get("mute"))
+    return None, False
 
 
 def get_volume(node_id):
     """Volumen (0.0-1.5) y silencio de un nodo, con wpctl."""
     if system.simulated():
-        return _sim_vol["sink" if node_id == 61 else "source"], False
+        return _sim_vol.get(node_id, 1.0), node_id in _sim_muted
     if node_id is None:
         return None, False
     code, out, _ = system.run(["wpctl", "get-volume", str(node_id)])
@@ -128,11 +157,33 @@ def get_volume(node_id):
 
 def set_volume(node_id, value):
     if system.simulated():
-        _sim_vol["sink" if node_id == 61 else "source"] = value
+        _sim_vol[node_id] = value
         return True
     if node_id is None:
         return False
     code, _, _ = system.run(["wpctl", "set-volume", str(node_id), f"{max(0.0, min(1.0, value)):.2f}"])
+    return code == 0
+
+
+def set_mute(node_id, muted):
+    if system.simulated():
+        (_sim_muted.add if muted else _sim_muted.discard)(node_id)
+        return True
+    if node_id is None:
+        return False
+    code, _, _ = system.run(["wpctl", "set-mute", str(node_id), "1" if muted else "0"])
+    return code == 0
+
+
+def use_lineout(st):
+    """Elige la ruta «Línea de salida / Altavoz». wpctl busca él mismo a qué
+    parte de la tarjeta corresponde; al darlo a mano con pw-cli se equivocó
+    (pasó a la salida óptica; Registro, Entrada 15)."""
+    if system.simulated():
+        return True
+    if st.sink_id is None or st.lineout_index is None or st.digital:
+        return False
+    code, _, _ = system.run(["wpctl", "set-route", str(st.sink_id), str(st.lineout_index)])
     return code == 0
 
 
@@ -158,7 +209,9 @@ def short_description(desc):
     m = re.match(r"^[^\[]*\[([^\]]+)\]\s*(.*)$", desc)
     if not m:
         return desc
-    name = m.group(1).strip()
+    # En algunos arranques la AE-5 se identifica como otra (Audigy Fx) y solo
+    # aparece en la lista de modelos.
+    name = next((p for p in m.group(1).split(" / ") if "AE-5" in p), m.group(1)).strip()
     rest = m.group(2).strip()
     if rest.startswith("("):     # paréntesis con el códec, que puede llevar corchetes dentro
         depth, end = 0, len(rest)
@@ -175,7 +228,15 @@ def short_description(desc):
     return f"{name} {rest}".strip() if name else desc
 
 
+def _label(props):
+    """Nombre de un nodo para enseñarlo."""
+    return short_description(props.get("node.description") or props.get("node.nick") or props.get("node.name", "?"))
+
+
 class Node:
+    volume, muted = None, False
+    detail = ""       # qué suena, en un programa; el perfil, en una tarjeta (solo en mixer)
+
     def __init__(self, nid, name, description, card=None):
         self.id = nid
         self.name = name
@@ -200,18 +261,14 @@ _SIM_NODES = {
 _sim_default = {"Audio/Sink": 61, "Audio/Source": 62}
 
 
-def nodes(media_class):
-    """Salidas ("Audio/Sink") o entradas ("Audio/Source") de PipeWire.
+def nodes(media_class, objs=None):
+    """Salidas ("Audio/Sink") o entradas ("Audio/Source") de PipeWire. `objs`
+    es lo que dio dump(), si ya se tiene.
     Devuelve (lista de Node, id del predeterminado o None)."""
     if system.simulated():
         return list(_SIM_NODES[media_class]), _sim_default[media_class]
-    code, out, _ = system.run(["pw-dump"], timeout=10)
-    if code != 0:
-        return [], None
-    try:
-        objs = json.loads(out)
-    except ValueError:
-        return [], None
+    if objs is None:
+        objs, _err = dump()
     key = "default.audio.sink" if media_class == "Audio/Sink" else "default.audio.source"
     default_name = ""
     dev_card = {}
@@ -223,7 +280,7 @@ def nodes(media_class):
                 if m.get("key") == key and isinstance(m.get("value"), dict):
                     default_name = m["value"].get("name", "")
         if o.get("type") == "PipeWire:Interface:Device":
-            dev_card[o.get("id")] = _card_of(props)
+            dev_card[o.get("id")] = card_of(props)
     from . import softfx
     result, default_id = [], None
     if default_name == softfx.NODE_NAME:   # el filtro de efectos es la salida: cuenta como la tarjeta a la que manda el sonido
@@ -234,16 +291,75 @@ def nodes(media_class):
             continue
         if props.get("node.name") == softfx.NODE_NAME:
             continue
-        card = _card_of(props)
+        card = card_of(props)
         if card is None:
             card = dev_card.get(props.get("device.id"))
         n = Node(o.get("id"), props.get("node.name", ""),
-                 short_description(props.get("node.description") or props.get("node.nick")
-                                   or props.get("node.name", "?")), card)
+                 _label(props), card)
         result.append(n)
         if n.name == default_name:
             default_id = n.id
     return result, default_id
+
+
+# Los sonidos del propio programa (silencio de infx.py, prueba del micro) llevan
+# esta marca para que el Mezclador no los enseñe como si fueran un programa.
+INTERNAL = "ae5control.internal"
+INTERNAL_ARGS = ["-P", "{ %s = true }" % INTERNAL]
+
+_SIM_STREAMS = [("Firefox", "YouTube"), ("VLC media player", "Película.mkv"), ("Steam", "Juego")]
+
+
+def _app_node(o, info, props):
+    n = Node(o.get("id"), props.get("node.name", ""),
+             props.get("application.name") or props.get("node.description") or props.get("node.name", "?"))
+    n.detail = props.get("media.name", "")
+    if n.detail == n.description:
+        n.detail = ""
+    n.volume, n.muted = _node_volume(info)
+    return n
+
+
+def mixer():
+    """Todo lo del Mezclador con una sola lectura: (programas, salidas,
+    entradas, id de la salida predeterminada, id de la entrada predeterminada)."""
+    from . import softfx
+    if system.simulated():
+        apps = []
+        for i, (name, detail) in enumerate(_SIM_STREAMS):
+            n = Node(100 + i, name, name)
+            n.detail = detail
+            apps.append(n)
+        outs, ins = list(_SIM_NODES["Audio/Sink"]), list(_SIM_NODES["Audio/Source"])
+        for n in outs + ins:
+            n.detail = next((d for d in ("Estéreo analógico", "Mono") if n.description.endswith(d)), "")
+        for n in apps + outs + ins:
+            n.volume, n.muted = _sim_vol.get(n.id, 1.0), n.id in _sim_muted
+        return apps, outs, ins, _sim_default["Audio/Sink"], _sim_default["Audio/Source"]
+    objs, _err = dump()
+    outs, d_out = nodes("Audio/Sink", objs)
+    ins, d_in = nodes("Audio/Source", objs)
+    by_id = {n.id: n for n in outs + ins}
+    apps = []
+    for o in objs:
+        if o.get("type") != "PipeWire:Interface:Node":
+            continue
+        info = o.get("info") or {}
+        props = info.get("props") or {}
+        if o.get("id") in by_id:
+            n = by_id[o.get("id")]
+            n.volume, n.muted = _node_volume(info)
+            n.detail = props.get("device.profile.description", "")
+        elif props.get("node.name") == softfx.NODE_NAME:
+            # Con los efectos por software, las teclas de volumen mueven esta salida.
+            n = Node(o.get("id"), softfx.NODE_NAME, _("Efectos por software"))
+            n.volume, n.muted = _node_volume(info)
+            outs.append(n)
+        elif props.get("media.class") == "Stream/Output/Audio" and not props.get(INTERNAL) \
+                and props.get("node.name") != softfx.NODE_NAME + "_out":
+            apps.append(_app_node(o, info, props))
+    apps.sort(key=lambda n: (n.description.casefold(), n.id))
+    return apps, outs, ins, d_out, d_in
 
 
 def set_default_node(media_class, node_id):
@@ -261,13 +377,7 @@ def idle_devices():
     21-12-2026 con la tarjeta integrada de la placa (diagnostico/wpctl_integrada.txt)."""
     if system.simulated():
         return ["Starship/Matisse HD Audio Controller"]
-    code, out, _e = system.run(["pw-dump"], timeout=10)
-    if code != 0:
-        return []
-    try:
-        objs = json.loads(out)
-    except ValueError:
-        return []
+    objs, _err = dump()
     used = set()
     devices = []
     for o in objs:

@@ -14,7 +14,6 @@ IFACE_MIXER = 2
 TYPE_BOOLEAN = 1
 TYPE_INTEGER = 2
 TYPE_ENUMERATED = 3
-TYPE_BYTES = 4
 
 
 class AlsaError(Exception):
@@ -321,6 +320,9 @@ class FakeMixer:
         for b in range(10):
             spec[f"EQ Band{b} Playback Volume"] = (I, 1, 24, 0, 48)  # 0..48, 24 = 0 dB (ca0132.c)
         spec["Headphone Jack"] = (B, 1, True)
+        spec["Mic Jack"] = (B, 1, True)
+        spec["Line Out Front Jack"] = (B, 1, False)
+        spec["Line Out CLFE Jack"] = (B, 1, False)
         self._setup(spec)
 
     def _setup(self, spec):

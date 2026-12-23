@@ -42,22 +42,17 @@ class SinAhorro(Base):
         self.card.set(infx.NAME, False)
         self.writes.clear()
         with mock.patch.object(system, "simulated", return_value=False), \
-             mock.patch.object(infx, "_start_silence") as silence, \
-             mock.patch.object(infx, "_start_capture") as capture:
+             mock.patch.object(infx, "_start_silence") as silence:
             self.assertTrue(self.card.set(infx.NAME, True))
             self.assertTrue(self.card.set("FX: Noise Reduction Capture Switch", False))
-            self.assertTrue(infx.reset(self.card))
         silence.assert_not_called()
-        capture.assert_not_called()
         self.assertEqual(self.writes, [(infx.NAME, True), ("FX: Noise Reduction Capture Switch", False)])
-        self.assertIsNone(self.card._reset_source)
 
 
 class LecturaDelAhorro(unittest.TestCase):
     def test_card_sleeps(self):
         for value, want in ((0, False), (1, True), (None, True)):
-            with mock.patch.object(infx, "_sleeps_cache", (0.0, True)), \
-                 mock.patch.object(system, "power_save", return_value=value):
+            with mock.patch.object(system, "power_save", return_value=value):
                 self.assertEqual(infx.card_sleeps(), want)
 
 

@@ -35,7 +35,10 @@
 .pill-accent { background-color: #3a1518; border-color: #6a2228; color: #ffb3b8; }
 
 .pill-button { border-radius: 99px; padding: 6px 16px; }
+.delete-button { color: @accent_color; }
 .active-profile { background-color: alpha(@accent_bg_color, 0.25); box-shadow: inset 0 0 0 1px @accent_bg_color; }
+
+.modified-profile { box-shadow: inset 0 0 0 1px alpha(@accent_bg_color, 0.7); }
 
 .tag, .tag-done, .tag-untested { font-size: 0.8em; padding: 2px 8px; border-radius: 99px; }
 .tag { background-color: alpha(white, 0.08); }
@@ -43,9 +46,27 @@
 .tag-untested { background-color: #3a2c0a; color: #f3d48a; }
 
 .warn-box { padding: 12px 14px; background-color: #3a2c0a; color: #f3d48a; }
-.cmd-box { padding: 12px; }
+.fix-done { color: #2fbf71; }
 .eq-box { padding: 14px 10px; }
 
 .statusbar { font-family: monospace; font-size: 0.85em; opacity: 0.65; padding: 4px 12px; border-top: 1px solid alpha(white, 0.07); }
 
 .pill-menu > button { border-radius: 99px; padding: 3px 12px; border: 1px solid alpha(white, 0.1); font-size: 0.9em; }
+
+.section-icon { color: @accent_color; }
+.section-head { margin: 18px 0 8px; }
+.section-head:first-child { margin-top: 0; }
+
+.profile-card { min-height: 60px; padding-right: 6px; border-radius: 12px; }
+.profile-button { padding: 8px 6px 8px 14px; border-radius: 12px; font-weight: normal; }
+.profile-note { opacity: 0.65; }
+.profile-new { border: 1px dashed alpha(white, 0.25); }
+.profile-new .profile-name { color: @accent_color; }
+.menu-button { font-weight: normal; padding: 6px 12px; }
+
+.mix-card { padding: 14px 16px 6px; }
+.mix-row { padding: 9px 0; border-bottom: 1px solid alpha(white, 0.06); }
+.mix-row:last-child { border-bottom: none; }
+.mix-icon { background-color: alpha(white, 0.06); color: @accent_color; border-radius: 9px; padding: 9px; }
+button.mute:checked { background-color: @accent_bg_color; color: white; }
+.jack-on { color: #2fbf71; }

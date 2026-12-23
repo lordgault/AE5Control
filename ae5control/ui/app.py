@@ -6,28 +6,31 @@ from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk, Gdk, Gio, GLib  # noqa: E402
+from gi.repository import Adw, Gtk, Gdk, Gio, GLib, Pango  # noqa: E402
 
 from .. import __version__, card as C, config, profiles, system  # noqa: E402
 from .pages import (Inicio, Salidas, Efectos, Ecualizador, EfectosSoftware, Microfono, Perfiles,  # noqa: E402
-                    Diagnostico, Controles)
+                    Diagnostico, Controles, Ajustes)
+from .mixer import Mezclador  # noqa: E402
 from .wizard import Asistente  # noqa: E402
 from ..i18n import _  # noqa: E402
 
 NAV = [
     (_("AUDIO"), None),
-    ("inicio", Inicio), ("salidas", Salidas), ("efectos", Efectos), ("eq", Ecualizador), ("softfx", EfectosSoftware),
+    ("inicio", Inicio), ("mezclador", Mezclador), ("salidas", Salidas), ("efectos", Efectos), ("eq", Ecualizador), ("softfx", EfectosSoftware),
     ("mic", Microfono), ("perfiles", Perfiles), ("controles", Controles),
     (_("SISTEMA"), None),
-    ("diag", Diagnostico), ("asistente", Asistente),
+    ("diag", Diagnostico), ("asistente", Asistente), ("ajustes", Ajustes),
 ]
-NAV_LABELS = {"asistente": _("Primer arranque"), "controles": _("Otras tarjetas")}
 
 
 class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id=system.APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.win = None
+        self._state = None                            # controles que cambian el estado, para notar cambios de fuera
+        self.soft = None                              # soft_card() de la última lectura
+        self.marks = ((None, False), (None, False))   # perfil puesto y si se ha modificado: AE-5, software
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -41,6 +44,8 @@ class App(Adw.Application):
             css2.load_from_path(str(Path(__file__).with_name("style-vars.css")))
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css2,
                                                       Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(
+            str(Path(__file__).with_name("icons")))
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", self._about)
         self.add_action(about)
@@ -52,6 +57,7 @@ class App(Adw.Application):
         self.card = C.Card()
         self.status = C.Status(self.card)
         profiles.ensure_default(self.card)
+        profiles.ensure_factory(self.card)
         self._build()
         self.refresh_all()
         from .. import keeper, fixes
@@ -62,21 +68,9 @@ class App(Adw.Application):
         if not config.load().get("first_run_done"):
             self.show_page("asistente")
         self.win.present()
-        # Al abrir la ventana, la voz del micro quedaba metálica con los efectos
-        # de voz encendidos (probado el 21-12-2026, Registro, Entrada 70); se
-        # reinicia su interruptor cuando la ventana ya está en marcha.
-        if self.card.ok:
-            GLib.timeout_add_seconds(2, self._infx_reset)
-
-    def _infx_reset(self):
-        from .. import infx
-        try:
-            infx.reset(self.card)
-        except Exception:
-            pass
-        return False
 
     # ----- ventana -----
+    MIN_SIZE = (900, 400)
     WIN_FILE = "ventana.json"   # aparte de config.json para no pisarse con el guardián
 
     def _restore_size(self):
@@ -84,7 +78,7 @@ class App(Adw.Application):
         w, h, maxed = 1180, 800, False
         try:
             d = json.loads((config.config_dir() / self.WIN_FILE).read_text())
-            w, h = max(600, int(d["width"])), max(400, int(d["height"]))
+            w, h = max(self.MIN_SIZE[0], int(d["width"])), max(self.MIN_SIZE[1], int(d["height"]))
             maxed = bool(d.get("maximized"))
         except (OSError, ValueError, KeyError, TypeError):
             pass
@@ -125,28 +119,35 @@ class App(Adw.Application):
 
     def _build(self):
         self.win = Adw.ApplicationWindow(application=self, title="AE-5 Control")
+        self.win.set_size_request(*self.MIN_SIZE)
         self._restore_size()
         self.toasts = Adw.ToastOverlay()
 
         # Dos columnas, como en las aplicaciones de GNOME: la barra lateral va de arriba
-        # abajo y a su derecha el contenido, con el
-        # selector de tarjeta, el título y la barra de estado.
+        # abajo y a su derecha el contenido, con el selector de tarjeta, el título y la
+        # barra de estado.
         hb = Adw.HeaderBar(show_start_title_buttons=False)
-        hb.set_title_widget(Adw.WindowTitle(title="AE-5 Control",
-                                            subtitle=_("Centro de control de la Sound BlasterX AE-5 Plus")))
-        self.pill_out = Gtk.Label()
+        title = Adw.WindowTitle(title="AE-5 Control", subtitle=_("Centro de control de la Sound BlasterX AE-5 Plus"))
+        hb.set_title_widget(title)
+        self.pill_out = Gtk.Label(ellipsize=Pango.EllipsizeMode.END)
         self.dev_pop = Gtk.Popover()
         self.dev_pop.connect("show", self._fill_devices)
-        self.dev_btn = Gtk.MenuButton(child=self.pill_out, popover=self.dev_pop, css_classes=["pill-menu"],
+        self.dev_btn = Gtk.MenuButton(can_shrink=True, child=self.pill_out, popover=self.dev_pop, css_classes=["pill-menu"],
                                       tooltip_text=_("Elegir la tarjeta de salida y de entrada"))
         hb.pack_start(self.dev_btn)
         menu = Gio.Menu()
         menu.append(_("Acerca de AE-5 Control"), "app.about")
         hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu))
         self.pill_state = Gtk.Label(css_classes=["pill"])
-        self.pill_prof = Gtk.Label(css_classes=["pill", "pill-accent"])
+        self.pill_prof = Gtk.Label(css_classes=["pill", "pill-accent"], ellipsize=Pango.EllipsizeMode.END,
+                                   max_width_chars=24)
         hb.pack_end(self.pill_state)
         hb.pack_end(self.pill_prof)
+        # En una ventana estrecha el título no cabe entre los botones y salía cortado («AE-…»).
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 1120px"))
+        narrow.add_setter(title, "visible", False)
+        narrow.add_setter(self.pill_out, "max-width-chars", 30)
+        self.win.add_breakpoint(narrow)
 
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.stack = Gtk.Stack(hexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE)
@@ -167,7 +168,7 @@ class App(Adw.Application):
             row.key = key
             b = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6, margin_start=6)
             b.append(Gtk.Image.new_from_icon_name(cls.icon))
-            b.append(Gtk.Label(label=NAV_LABELS.get(key, cls.title), xalign=0))
+            b.append(Gtk.Label(label=cls.title, xalign=0))
             row.set_child(b)
             lb.append(row)
             self.nav_rows[key] = (lb, row)
@@ -182,7 +183,7 @@ class App(Adw.Application):
         tv = Adw.ToolbarView(hexpand=True)
         tv.add_top_bar(hb)
         tv.set_content(self.stack)
-        self.statusbar = Gtk.Label(xalign=0, css_classes=["statusbar"])
+        self.statusbar = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=["statusbar"])
         tv.add_bottom_bar(self.statusbar)
 
         body = Gtk.Box()
@@ -191,6 +192,7 @@ class App(Adw.Application):
         self.toasts.set_child(body)
         self.win.set_content(self.toasts)
         self.show_page("inicio")
+        GLib.timeout_add_seconds(1, self._marks_tick)
 
     def _nav(self, lb, row):
         self.show_page(row.key)
@@ -202,6 +204,7 @@ class App(Adw.Application):
                 lb.unselect_all()
         target_lb.select_row(target_row)
         self.stack.set_visible_child_name(key)
+        self._read_marks()
         self.pages[key].refresh()
 
     def _fill_devices(self, *_a):
@@ -236,9 +239,12 @@ class App(Adw.Application):
         self.dev_pop.set_child(box)
 
     def _device_chosen(self, btn, mc, node):
+        if btn.get_active():
+            self.choose_device(mc, node)
+
+    def choose_device(self, mc, node):
+        """Hace de una tarjeta la salida o la entrada de Ubuntu."""
         from .. import pipewire
-        if not btn.get_active():
-            return
         if mc == "Audio/Sink":
             from .. import softfx
             ok, _err = softfx.route_to(node, self.card.index if self.card.ok else None)
@@ -272,13 +278,8 @@ class App(Adw.Application):
         for c in ("pill-ok", "pill-bad"):
             self.pill_state.remove_css_class(c)
         self.pill_state.add_css_class("pill-ok" if not errors else "pill-bad")
-        sc = self.soft_card()
-        if sc is not None:
-            act = profiles.soft_active(sc[0])
-            prof = _("Plano") if act == "" else (act or _("sin perfil"))
-        else:
-            prof = config.load().get("active_profile") or _("sin perfil")
-        self.pill_prof.set_label(_("Perfil: {name}").format(name=prof))
+        self.soft = self.soft_card()
+        self._read_marks()
         idx = self.card.index if self.card.ok else "-"
         sim = _(" · SIMULADA") if system.simulated() else ""
         self.statusbar.set_label(
@@ -286,10 +287,56 @@ class App(Adw.Application):
                 v=__version__, idx=idx, model='ae5' if st.ae5_model else '?', pkg=system.packaging(),
                 kernel=st.kernel) + sim)
 
+    # ----- perfil puesto -----
+    # Los controles también cambian sin pasar por un perfil (una barra, la
+    # bandeja, otro programa): se comparan cada segundo con los del perfil.
+    def _read_marks(self):
+        """Mira qué perfil está puesto. True si ha cambiado."""
+        old = self.marks
+        self.marks = (profiles.current(self.card),
+                      profiles.soft_current(self.soft[0]) if self.soft else (None, False))
+        name, modified = self.marks[1 if self.soft else 0]
+        if name == "":
+            name = _("Plano")
+        elif name is None:
+            name = _("sin perfil")
+        self.pill_prof.set_label((_("Perfil: {name} (modificado)") if modified else _("Perfil: {name}")).format(name=name))
+        return self.marks != old
+
+    def _marks_tick(self):
+        if not self.win.get_mapped():
+            return True
+        # Enchufar, silenciar o el guardián cambian el estado: se nota en estos controles.
+        state = [self.card.get(n) for n in (C.FRONT_SW, C.OUTPUT_SELECT, C.AUTO_DETECT)] + self.card.jacks()
+        if state != self._state:
+            first, self._state = self._state is None, state
+            if not first:
+                GLib.timeout_add(500, lambda: (self.refresh_all(), False)[1])
+        if self._read_marks():
+            page = self.pages[self.stack.get_visible_child_name()]
+            if hasattr(page, "refresh_profiles"):
+                page.refresh_profiles()
+        return True
+
+    @staticmethod
+    def _mark(key, state):
+        name, modified = state
+        return "" if key != name else "modified" if modified else "on"
+
+    def profile_mark(self, name):
+        """"on" si el perfil de la AE-5 está puesto, "modified" si después se ha cambiado algo, o ""."""
+        return self._mark(name, self.marks[0])
+
+    def soft_mark(self, entry):
+        """Lo mismo para un perfil por software. Los de otra tarjeta: el último que se puso en ella."""
+        if self.soft and entry["card"] == self.soft[0]:
+            return self._mark("" if entry.get("flat") else entry["name"], self.marks[1])
+        return "on" if profiles.soft_is_active(entry) else ""
+
     def refresh_all(self):
+        """Estado y página a la vista; las demás se ponen al día al abrirlas (show_page)."""
         self.refresh_status()
-        for p in self.pages.values():
-            p.refresh()
+        self.pages[self.stack.get_visible_child_name()].refresh()
 
     # ----- acciones -----
     def apply_profile(self, name):
@@ -321,6 +368,19 @@ class App(Adw.Application):
                 card=entry["label"]))
         else:
             self.toast(_("No se pudieron poner los efectos: {e}").format(e=err))
+
+    def confirm(self, heading, body, action, callback):
+        """Pregunta antes de algo que no se puede deshacer."""
+        dlg = Adw.AlertDialog(heading=heading, body=body, default_response="cancel", close_response="cancel")
+        dlg.add_response("cancel", _("Cancelar"))
+        dlg.add_response("ok", action)
+        dlg.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.connect("response", lambda _d, r: callback() if r == "ok" else None)
+        dlg.present(self.win)
+
+    def delete_soft_profile(self, entry):
+        self.confirm(_("¿Borrar el perfil «{name}»?").format(name=entry["name"]), _("No se puede deshacer."),
+                     _("Borrar"), lambda: (profiles.soft_delete(entry), self.refresh_all()))
 
     def undo_fix(self, fx):
         from .. import fixes

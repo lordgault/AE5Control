@@ -292,29 +292,19 @@ def start(s, description):
 
 def node_id():
     """Id del nodo del filtro en PipeWire (la salida virtual), o None."""
-    code, out, _e = system.run(["pw-dump"], timeout=10)
-    if code != 0:
-        return None
-    try:
-        for o in json.loads(out):
-            props = (o.get("info") or {}).get("props") or {}
-            if o.get("type") == "PipeWire:Interface:Node" and props.get("node.name") == NODE_NAME:
-                return o.get("id")
-    except ValueError:
-        pass
+    from . import pipewire
+    for o in pipewire.dump()[0]:
+        props = (o.get("info") or {}).get("props") or {}
+        if o.get("type") == "PipeWire:Interface:Node" and props.get("node.name") == NODE_NAME:
+            return o.get("id")
     return None
 
 
 def _streams_in(nid):
     """Cuántos enlaces llegan ahora a la salida virtual (los reproductores que suenan por ella)."""
-    code, out, _e = system.run(["pw-dump"], timeout=10)
-    if code != 0:
-        return 0
-    try:
-        return sum(1 for o in json.loads(out) if o.get("type") == "PipeWire:Interface:Link"
-                   and (o.get("info") or {}).get("input-node-id") == nid)
-    except ValueError:
-        return 0
+    from . import pipewire
+    return sum(1 for o in pipewire.dump()[0] if o.get("type") == "PipeWire:Interface:Link"
+               and (o.get("info") or {}).get("input-node-id") == nid)
 
 
 def release(to_node_id):

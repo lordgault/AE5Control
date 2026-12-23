@@ -25,6 +25,7 @@ DEFAULTS = {
     "applied_fixes": [],            # identificadores de arreglos aplicados
     "power_save_prev": None,        # ahorro de energía del audio que había antes del arreglo, para deshacerlo
     "active_profile": "",
+    "factory_profiles": [],         # perfiles predeterminados ya añadidos: no se reponen si se borran
     "startup_load": "last",         # "none", "last" o "profile:<nombre>"
     "tray": True,                   # icono en la bandeja (lo pone el guardián)
     "startup_window": False,        # al iniciar sesión, abrir también la ventana

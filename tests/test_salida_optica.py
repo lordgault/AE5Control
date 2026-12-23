@@ -20,8 +20,8 @@ class SalidaOptica(unittest.TestCase):
         config.save(cfg)
 
     def test_modos_disponibles(self):
-        self.assertEqual(spdif.available_modes(0), ["off", "pcm", "ac3"])
-        self.assertEqual(spdif.current_mode(0), "off")
+        self.assertEqual(spdif.snapshot(0)[0], ["off", "pcm", "ac3"])
+        self.assertEqual(spdif.snapshot(0)[1], "off")
 
     def test_ac3_y_vuelta(self):
         spdif._sim["profile"] = 2      # venía de 5.1 analógico: hay que volver a él
@@ -30,7 +30,7 @@ class SalidaOptica(unittest.TestCase):
         ok, _t = spdif.set_mode(0, "ac3", card)
         self.assertTrue(ok)
         self.assertTrue(card.get(spdif.SPDIF_SWITCH))
-        self.assertEqual(spdif.current_mode(0), "ac3")
+        self.assertEqual(spdif.snapshot(0)[1], "ac3")
         _d, _p, cur = spdif.device(0)
         self.assertEqual(cur, "output:iec958-ac3-surround-51+input:analog-stereo")   # conserva el micro
         ok, _t = spdif.set_mode(0, "off")
@@ -41,7 +41,7 @@ class SalidaOptica(unittest.TestCase):
         old = list(spdif._SIM_PROFILES)
         try:
             del spdif._SIM_PROFILES[4]
-            self.assertEqual(spdif.available_modes(0), ["off", "pcm"])
+            self.assertEqual(spdif.snapshot(0)[0], ["off", "pcm"])
             ok, text = spdif.set_mode(0, "ac3")
             self.assertFalse(ok)
             self.assertIn("libasound2-plugins", text)

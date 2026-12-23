@@ -3,9 +3,7 @@
 reproduce por su salida, para oír cómo queda la voz con cada efecto.
 
 Usa pw-record y pw-play (vienen con PipeWire). La grabación es un archivo
-temporal que se borra al terminar. Mientras se reproduce, la salida de la
-tarjeta está en marcha, así que cambiar los efectos de voz no la estropea
-(ver infx.py).
+temporal que se borra al terminar.
 """
 
 import os
@@ -13,7 +11,7 @@ import subprocess
 import tempfile
 import time
 
-from . import pipewire, system
+from . import infx, pipewire, system
 
 SECONDS = 5
 
@@ -51,21 +49,16 @@ def run(card_index, on_phase, seconds=SECONDS):
     if not st.ok or not st.source_name or not st.sink_name:
         on_phase("error:" + (st.error or "no source/sink"))
         return
-    # La salida en marcha durante toda la prueba, como en infx.py: si arranca
-    # de golpe con los efectos activos, el procesador puede pitar un momento
-    # (Registro, Entrada 62).
-    from . import infx
-    silence = None if infx.playback_running(card_index) else infx._start_silence(card_index)
-    if silence is not None:
-        t0 = time.monotonic()
-        while not infx.playback_running(card_index) and time.monotonic() - t0 < infx.WAIT_RUNNING:
-            time.sleep(0.05)
-        time.sleep(infx.SETTLE)
+    with infx.output_awake(card_index):    # solo hace algo con el ahorro de energía encendido
+        _record_and_play(st, on_phase, seconds)
+
+
+def _record_and_play(st, on_phase, seconds):
     fd, path = tempfile.mkstemp(prefix="ae5-mictest-", suffix=".wav", dir=_tmpdir())
     os.close(fd)
     try:
         on_phase("record")
-        rec = system.host_cmd(["pw-record", "--target", st.source_name, "--rate", "48000",
+        rec = system.host_cmd(["pw-record", *pipewire.INTERNAL_ARGS, "--target", st.source_name, "--rate", "48000",
                                "--channels", "2", path])
         try:
             p = subprocess.Popen(rec, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -83,11 +76,9 @@ def run(card_index, on_phase, seconds=SECONDS):
             on_phase("error:" + (err.decode(errors="replace").strip() or "empty recording"))
             return
         on_phase("play")
-        code, _out, err = system.run(["pw-play", "--target", st.sink_name, path], timeout=seconds + 10)
+        code, _out, err = system.run(["pw-play", *pipewire.INTERNAL_ARGS, "--target", st.sink_name, path], timeout=seconds + 10)
         on_phase("done" if code == 0 else "error:" + err.strip())
     finally:
-        if silence is not None:
-            infx._stop(silence)
         try:
             os.unlink(path)
         except OSError:

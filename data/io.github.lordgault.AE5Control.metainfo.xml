@@ -53,6 +53,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.8.25-beta" date="2026-12-23" type="development">
+      <description>
+        <p>New interface: Mixer page, Settings page, profiles grouped by theme and an equalizer with its curve drawn. Ten built-in profiles for games, music, movies and night. Sound comes back on its own after unplugging and plugging in the headphones. The profile mark follows changes made by hand, and switching profiles no longer cuts the music unless you do it very quickly. Diagnostics shows what is plugged into each jack.</p>
+        <p xml:lang="es">Interfaz nueva: página Mezclador, página Ajustes, perfiles por temas y ecualizador con la curva dibujada. Diez perfiles predeterminados para videojuegos, música, cine y noche. El sonido vuelve solo al desenchufar y enchufar los auriculares. La marca del perfil sigue los cambios hechos a mano, y cambiar de perfil ya no corta la música, salvo si se hace muy rápido. Diagnóstico enseña qué hay enchufado en cada toma.</p>
+      </description>
+    </release>
     <release version="0.8.20-beta" date="2026-12-22" type="development">
       <description>
         <p>Cause of the metallic sound and the whistling found: Linux audio power saving, which puts the card to sleep after one second without use. The assistant can now turn it off for good (it can be undone). The microphone no longer loses volume when switching profiles, and the volume sliders on Home follow changes made outside the app.</p>

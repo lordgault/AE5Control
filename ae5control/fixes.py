@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import config, system
+from . import config, pipewire, system
 from .card import FRONT_SW, MIC_BOOST
 from .i18n import _
 
@@ -40,10 +40,6 @@ class Fix:
 
     def undo(self):
         return True, _("Deshecho.")
-
-    def command(self):
-        """Orden para copiar en la terminal, si el programa no puede hacerlo él."""
-        return ""
 
 
 class ForceModel(Fix):
@@ -83,7 +79,7 @@ class FrontOn(Fix):
             "de la caja. Si está silenciada, la toma trasera no suena.")
 
     def needed(self):
-        return self.card.has(FRONT_SW) and not self.status.front_on
+        return self.card.has(FRONT_SW) and not self.status.front_on and not self.status.muted
 
     def apply(self):
         ok = self.card.set(FRONT_SW, True)
@@ -98,7 +94,8 @@ class LineoutRoute(Fix):
     id = "lineout-route"
     title = _("Usar la salida «Línea de salida / Altavoz»")
     why = _("Las salidas «Auriculares / …» de PipeWire silencian la salida principal («Front») y la tarjeta queda muda. "
-            "Elígela tú en Configuración → Sonido → Salida: el programa no cambia rutas de PipeWire.")
+            "PipeWire las elige solo al desenchufar y volver a enchufar; el guardián, si está en marcha, lo corrige "
+            "en unos segundos.")
     manual = True
 
     def needed(self):
@@ -106,13 +103,14 @@ class LineoutRoute(Fix):
         return pw.ok and not pw.digital and not pw.lineout_route
 
     def apply(self):
-        for cmd in (["gnome-control-center", "sound"],):
-            try:
-                subprocess.Popen(system.host_cmd(cmd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                return True, _("Abierta la configuración de sonido.")
-            except OSError:
-                pass
-        return False, _("Abre Configuración → Sonido a mano.")
+        if pipewire.use_lineout(self.status.pw):
+            return True, _("Elegida la salida «Línea de salida / Altavoz».")
+        try:
+            subprocess.Popen(system.host_cmd(["gnome-control-center", "sound"]),
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return False, _("Abre Configuración → Sonido a mano.")
+        return True, _("Abierta la configuración de sonido.")
 
 
 _NO_RESTORE_SCRIPT = (
@@ -128,8 +126,8 @@ class NoAlsaRestore(Fix):
     id = "no-alsa-restore"
     title = _("Que Ubuntu no reponga los ajustes al arrancar")
     why = _("Ubuntu guarda al apagar los ajustes internos de las tarjetas y los vuelve a poner al arrancar, cuando no "
-            "suena nada. Si entre ellos cambia los efectos del micrófono de la AE-5 («Enable InFX»), la tarjeta silba "
-            "o se queda muda hasta reiniciar (comprobado el 21-12-2026). Apaga los servicios alsa-restore y "
+            "suena nada. Puede pisar los de la AE-5 y, con el ahorro de energía encendido, dejar la tarjeta silbando "
+            "o muda hasta reiniciar (visto el 21-12-2026). Apaga los servicios alsa-restore y "
             "alsa-state y aparta el archivo /var/lib/alsa/asound.state sin borrarlo. Tus ajustes de la AE-5 los "
             "repone AE-5 Control; los volúmenes de GNOME no cambian.")
     needs_root = True

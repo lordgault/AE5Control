@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """La tarjeta AE-5: abre sus controles y resume su estado."""
 
+import time
+
 from . import alsa, infx, system, pipewire
 from .i18n import _
 
@@ -13,8 +15,33 @@ SOUND_FILTER = "AE-5: Sound Filter"
 MIC_BOOST = "Mic Boost Capture Switch"
 INPUT_SOURCE = "Input Source"
 WHAT_U_HEAR = "What U Hear Capture Switch"
+EQ_ON = "FX: Equalizer Playback Switch"
+EQ_PRESET = "FX: Equalizer Preset Switch"
+EQ_BANDS = tuple(f"EQ Band{i} Playback Volume" for i in range(10))
+EQ_ZERO = 24     # valor del driver para 0 dB
+# Curva en dB de cada preset (ca0132.c, ca0132_alt_eq_presets): el driver no la enseña.
+EQ_PRESETS = {
+    "Flat": (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    "Acoustic": (0, 1.1, 2, 0, 0, 0, 0, 2, 2, 2),
+    "Classical": (0, 6, 6, 3.1, 0, 0, 0, 0, 3.1, 3.1),
+    "Country": (-1.2, 0, 1.3, 1.3, 1.1, 0, 0, 2, 3.1, 4),
+    "Dance": (-1.2, 2, 3.1, 4.2, -1.2, -1.2, 0, 0, 4, 4),
+    "Jazz": (0, 0, 1.1, 4, 4, 4, 0, 1.1, 3.1, 3.1),
+    "New Age": (0, 2, 2, 0, 0, 0, 1.1, 2, 2, 2),
+    "Pop": (-1.6, 0, 2, 2, 0, -1.2, -1.2, 0, 3.1, 6),
+    "Rock": (-1.2, -1.2, 1.1, 2, -1.2, -1.2, 0, 0, 4, 4),
+    "Vocal": (-2, -1.2, -1.2, 0, 3.1, 4, 3.1, 0, 0, 1.1),
+}
 HP_JACK = "Headphone Jack"
+JACKS = (HP_JACK, "Mic Jack", "Line Out Front Jack", "Line Out CLFE Jack")
 AE5_CONTROLS = (HP_GAIN, SOUND_FILTER)
+
+
+def eq_curve(get):
+    """La curva en dB. `get(control, valor si falta)` da el valor de un control."""
+    preset = EQ_PRESETS.get(get(EQ_PRESET, "Flat"), EQ_PRESETS["Flat"])
+    values = [get(name, EQ_ZERO) for name in EQ_BANDS]
+    return [db if v == EQ_ZERO else v - EQ_ZERO for db, v in zip(preset, values)]
 
 
 class Card:
@@ -63,17 +90,40 @@ class Card:
                 # El driver reconfigura el micro aunque el valor no cambie, y
                 # la voz baja de volumen (Registro, Entrada 86).
                 return True
-            if infx.needs_care(self, name):
-                # Con la salida parada estropea la tarjeta (Registro, Entrada 65);
-                # con el micro parado, la voz queda metálica (Entrada 69).
-                return infx.set_safely(self, value, lambda v: self.mixer.set(name, v), name)
+            if name == infx.NAME:
+                return infx.set_safely(self, value)
+            if name == EQ_PRESET:
+                # Un preset cambia las bandas en el chip sin que el driver lo
+                # apunte, y el driver no escribe una banda si recuerda el mismo
+                # valor (ca0132.c, equalizer_ctl_put). Se dejan antes a 0 dB:
+                # así, lo que se escriba después en una banda llega al chip.
+                for band in EQ_BANDS:
+                    if self.has(band):
+                        self.mixer.set(band, EQ_ZERO)
+                return self._set_preset(value)
             self.mixer.set(name, value)
             if name == INPUT_SOURCE:
                 self.refresh_mic_boost()
-            self._schedule_infx_reset()
             return True
         except alsa.AlsaError:
             return False
+
+    PRESET_TRIES = 4
+
+    def _set_preset(self, value):
+        """Pone un preset del ecualizador y comprueba que ha entrado.
+
+        Son once órdenes seguidas al chip. Si tiene la cola llena, el driver
+        se para a medias, no apunta el preset y aun así responde que todo ha
+        ido bien (ca0132.c, ca0132_alt_eq_preset_put y dspio_write): solo se
+        sabe leyéndolo después (Registro, Entrada 110)."""
+        for i in range(self.PRESET_TRIES):
+            if i:
+                time.sleep(0.05 * i)
+            self.mixer.set(EQ_PRESET, value)
+            if self.mixer.get(EQ_PRESET) == value:
+                return True
+        return False
 
     def refresh_mic_boost(self):
         """Vuelve a mandar al chip la ganancia del micrófono.
@@ -99,42 +149,32 @@ class Card:
         except alsa.AlsaError:
             return False
 
-    # Con «Enable InFX» encendido, cualquier cambio en el procesador de la
-    # tarjeta (efectos de salida, ecualizador, perfiles…) deja la voz metálica;
-    # reiniciar el interruptor lo arregla (probado el 21-12-2026, Entrada 69).
-    # Se hace una vez, poco después del último cambio, para no frenar los
-    # deslizadores.
-    INFX_RESET_DELAY_MS = 600
-    _reset_source = None
-
-    def _schedule_infx_reset(self):
-        if system.simulated() or not self.has(infx.NAME) or not bool(self.get(infx.NAME, False)) \
-                or not infx.card_sleeps():
-            return
-        try:
-            from gi.repository import GLib
-        except ImportError:
-            return
-        if self._reset_source:
-            GLib.source_remove(self._reset_source)
-        self._reset_source = GLib.timeout_add(self.INFX_RESET_DELAY_MS, self._infx_reset_now)
-
-    def _infx_reset_now(self):
-        self._reset_source = None
-        try:
-            infx.reset(self)
-        except alsa.AlsaError:
-            pass
-        return False
-
-    def cancel_infx_reset(self):
-        if self._reset_source:
-            from gi.repository import GLib
-            GLib.source_remove(self._reset_source)
-            self._reset_source = None
-
     def info_of(self, name):
         return self.mixer.info(name) if self.has(name) else None
+
+    def eq_curve(self):
+        """Los dB que suenan en cada banda. Con un preset, el driver deja las
+        bandas a 0 aunque suene la curva del preset."""
+        return eq_curve(self.get)
+
+    def set_eq_band(self, i, db):
+        """Cambia una banda. Si había un preset, la curva pasa a ser del
+        usuario: se quita el preset y las demás bandas se quedan con sus
+        valores, redondeados a 1 dB (el paso del driver)."""
+        if self.get(EQ_PRESET, "Flat") == "Flat":
+            return self.set(EQ_BANDS[i], EQ_ZERO + db)
+        curve = [round(v) for v in self.eq_curve()]
+        curve[i] = db
+        ok = self.set(EQ_PRESET, "Flat")
+        for name, v in zip(EQ_BANDS, curve):
+            if v:
+                ok = self.set(name, EQ_ZERO + v) and ok
+        return ok
+
+    def jacks(self):
+        """Tomas en las que la tarjeta detecta si hay algo: [(control, enchufado)].
+        Las demás (traseros, línea y óptica) no lo detectan."""
+        return [(n, bool(self.get(n, False))) for n in JACKS if self.has(n)]
 
     def mixer_controls(self):
         """Controles que se pueden cambiar (interfaz MIXER y escribibles), en orden."""
@@ -197,6 +237,8 @@ class Status:
         self.output_select = card.get(OUTPUT_SELECT, "")
         self.auto_detect = bool(card.get(AUTO_DETECT, False))
         self.pw = pipewire.state(card.index) if card.ok else pipewire.PwState()
+        # Al silenciar la salida, PipeWire apaga «Front»: no es una avería (Registro, Entrada 102).
+        self.muted = self.pw.sink_muted
         from . import config
         self.outputs_ok = outputs_ok(card, config.load()) if card.ok else False
         self.ubuntu_restore = system.ubuntu_restores_alsa()
@@ -215,15 +257,17 @@ class Status:
                                    "y el filtro. Fuerza el modelo AE-5 en el asistente y reinicia.").format(sub=sub)))
         if not self.firmware:
             out.append(("aviso", _("No se encuentra el firmware ctefx (paquete linux-firmware).")))
-        if not self.front_on:
+        if self.muted:
+            out.append(("aviso", _("La salida está silenciada en el volumen (Mezclador, teclado o ajustes de Ubuntu).")))
+        elif not self.front_on:
             out.append(("error", _("La salida principal («Front» en el driver, que es la toma trasera) está silenciada: la tarjeta no suena.")))
         if not self.outputs_ok and not (self.pw.ok and self.pw.digital):
             out.append(("aviso", _("La salida activa o la detección de auriculares no están como las elegiste en Salidas "
                                    "(suele pasar al reiniciar el sonido). El guardián las repone en unos segundos; "
                                    "si no está en marcha, elígelas en Salidas.")))
         if self.ubuntu_restore:
-            out.append(("aviso", _("Ubuntu repone al arrancar los ajustes guardados de las tarjetas. Si al hacerlo cambia "
-                                   "los efectos del micrófono de la AE-5, la tarjeta silba hasta reiniciar. "
+            out.append(("aviso", _("Ubuntu repone al arrancar los ajustes guardados de las tarjetas y puede pisar los de "
+                                   "la AE-5; con el ahorro de energía encendido, la tarjeta puede silbar hasta reiniciar. "
                                    "Abre el asistente y aplica «Que Ubuntu no reponga los ajustes al arrancar».")))
         if self.power_save:
             out.append(("aviso", _("El ahorro de energía del audio está encendido: la AE-5 puede sonar metálica. "
@@ -233,7 +277,7 @@ class Status:
                                    "como la de auriculares, no suenan.")))
         if self.pw.ok and self.pw.headphones_route and not self.pw.digital:
             out.append(("error", _("En Configuración → Sonido está elegida una salida «Auriculares / …», que silencia la salida principal («Front»). "
-                                   "Elige «Línea de salida / Altavoz – CA0132».")))
+                                   "El guardián la corrige en unos segundos; si no, elige «Línea de salida / Altavoz» en Primer arranque.")))
         if self.pw.ok and not self.pw.default_sink:
             out.append(("aviso", _("La AE-5 no es la salida de sonido predeterminada.")))
         if not self.pw.ok:

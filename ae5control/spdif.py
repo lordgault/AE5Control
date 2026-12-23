@@ -18,9 +18,7 @@ Este es el único sitio del programa que cambia el perfil de PipeWire, y solo
 cuando el usuario lo pide. Las rutas no se tocan (Registro, Entrada 15).
 """
 
-import json
-
-from . import config, system
+from . import config, pipewire, system
 from .i18n import _
 
 MODES = ("off", "pcm", "ac3")
@@ -62,34 +60,15 @@ _SIM_PROFILES = [
 _sim = {"profile": 1, "codecs": ["PCM"]}
 
 
-def _card_of(props):
-    for key in ("api.alsa.card", "alsa.card", "api.alsa.pcm.card"):
-        try:
-            return int(props[key])
-        except (KeyError, TypeError, ValueError):
-            pass
-    return None
-
-
-def _dump():
-    code, out, _e = system.run(["pw-dump"], timeout=10)
-    if code != 0:
-        return []
-    try:
-        return json.loads(out)
-    except ValueError:
-        return []
-
-
 def device(card_index):
     """(id del dispositivo de PipeWire, lista de Profile, nombre del perfil actual)."""
     if system.simulated():
         return 48, list(_SIM_PROFILES), _SIM_PROFILES[_sim["profile"]].name
-    for o in _dump():
+    for o in pipewire.dump()[0]:
         info = o.get("info") or {}
         props = info.get("props") or {}
         if o.get("type") != "PipeWire:Interface:Device" or props.get("device.api") != "alsa" \
-                or _card_of(props) != card_index:
+                or pipewire.card_of(props) != card_index:
             continue
         params = info.get("params") or {}
         profs = []
@@ -117,16 +96,6 @@ def mode_of(profile_name):
         if key in outs:
             return mode
     return "off"
-
-
-def current_mode(card_index):
-    _d, _p, cur = device(card_index)
-    return mode_of(cur)
-
-
-def available_modes(card_index):
-    """Modos que PipeWire ofrece en esta tarjeta (siempre incluye «off»)."""
-    return snapshot(card_index)[0]
 
 
 def snapshot(card_index):
@@ -181,10 +150,10 @@ def spdif_sink(card_index):
     """Id del nodo de salida digital estéreo de la tarjeta, o None."""
     if system.simulated():
         return 63 if _SIM_PROFILES[_sim["profile"]].name.startswith("output:iec958-stereo") else None
-    for o in _dump():
+    for o in pipewire.dump()[0]:
         props = (o.get("info") or {}).get("props") or {}
         if o.get("type") == "PipeWire:Interface:Node" and props.get("media.class") == "Audio/Sink" \
-                and _card_of(props) == card_index and "iec958-stereo" in props.get("node.name", ""):
+                and pipewire.card_of(props) == card_index and "iec958-stereo" in props.get("node.name", ""):
             return o.get("id")
     return None
 
