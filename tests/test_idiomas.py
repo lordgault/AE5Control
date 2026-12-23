@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Pruebas de las traducciones. Ejecutar: python3 -m unittest discover tests"""
+import ast
 import gettext
 import os
 import re
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
@@ -20,7 +22,8 @@ def compile_po(lang):
     mo = os.path.join(tempfile.mkdtemp(), f"{lang}.mo")
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "msgfmt.py"),
                     os.path.join(ROOT, "po", f"{lang}.po"), mo], check=True)
-    return gettext.GNUTranslations(open(mo, "rb"))
+    with open(mo, "rb") as f:
+        return gettext.GNUTranslations(f)
 
 
 class Idiomas(unittest.TestCase):
@@ -54,6 +57,17 @@ class Idiomas(unittest.TestCase):
                 self.assertEqual(sorted(PLACEHOLDER.findall(msgid)), sorted(PLACEHOLDER.findall(msgstr)),
                                  f"{lang}: huecos distintos en {msgid!r}")
             self.assertEqual(t.gettext("Ecualizador"), "Equalizer")
+
+    def test_todos_los_textos_estan_en_el_catalogo(self):
+        textos = set()
+        for f in Path(ROOT, "ae5control").rglob("*.py"):
+            for n in ast.walk(ast.parse(f.read_text())):
+                if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "_" \
+                        and n.args and isinstance(n.args[0], ast.Constant):
+                    textos.add(n.args[0].value)
+        for lang in i18n.LANGS:
+            if lang != "es":
+                self.assertEqual(textos - set(compile_po(lang)._catalog), set(), lang)
 
 
 if __name__ == "__main__":

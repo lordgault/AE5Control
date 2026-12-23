@@ -35,6 +35,7 @@
 .pill-accent { background-color: #3a1518; border-color: #6a2228; color: #ffb3b8; }
 
 .pill-button { border-radius: 99px; padding: 6px 16px; }
+.delete-button { color: @accent_color; }
 .active-profile { background-color: alpha(@accent_bg_color, 0.25); box-shadow: inset 0 0 0 1px @accent_bg_color; }
 
 .tag, .tag-done, .tag-untested { font-size: 0.8em; padding: 2px 8px; border-radius: 99px; }
@@ -43,7 +44,7 @@
 .tag-untested { background-color: #3a2c0a; color: #f3d48a; }
 
 .warn-box { padding: 12px 14px; background-color: #3a2c0a; color: #f3d48a; }
-.cmd-box { padding: 12px; }
+.fix-done { color: #2fbf71; }
 .eq-box { padding: 14px 10px; }
 
 .statusbar { font-family: monospace; font-size: 0.85em; opacity: 0.65; padding: 4px 12px; border-top: 1px solid alpha(white, 0.07); }

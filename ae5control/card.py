@@ -63,14 +63,11 @@ class Card:
                 # El driver reconfigura el micro aunque el valor no cambie, y
                 # la voz baja de volumen (Registro, Entrada 86).
                 return True
-            if infx.needs_care(self, name):
-                # Con la salida parada estropea la tarjeta (Registro, Entrada 65);
-                # con el micro parado, la voz queda metálica (Entrada 69).
-                return infx.set_safely(self, value, lambda v: self.mixer.set(name, v), name)
+            if name == infx.NAME:
+                return infx.set_safely(self, value)
             self.mixer.set(name, value)
             if name == INPUT_SOURCE:
                 self.refresh_mic_boost()
-            self._schedule_infx_reset()
             return True
         except alsa.AlsaError:
             return False
@@ -98,40 +95,6 @@ class Card:
             return True
         except alsa.AlsaError:
             return False
-
-    # Con «Enable InFX» encendido, cualquier cambio en el procesador de la
-    # tarjeta (efectos de salida, ecualizador, perfiles…) deja la voz metálica;
-    # reiniciar el interruptor lo arregla (probado el 21-12-2026, Entrada 69).
-    # Se hace una vez, poco después del último cambio, para no frenar los
-    # deslizadores.
-    INFX_RESET_DELAY_MS = 600
-    _reset_source = None
-
-    def _schedule_infx_reset(self):
-        if system.simulated() or not self.has(infx.NAME) or not bool(self.get(infx.NAME, False)) \
-                or not infx.card_sleeps():
-            return
-        try:
-            from gi.repository import GLib
-        except ImportError:
-            return
-        if self._reset_source:
-            GLib.source_remove(self._reset_source)
-        self._reset_source = GLib.timeout_add(self.INFX_RESET_DELAY_MS, self._infx_reset_now)
-
-    def _infx_reset_now(self):
-        self._reset_source = None
-        try:
-            infx.reset(self)
-        except alsa.AlsaError:
-            pass
-        return False
-
-    def cancel_infx_reset(self):
-        if self._reset_source:
-            from gi.repository import GLib
-            GLib.source_remove(self._reset_source)
-            self._reset_source = None
 
     def info_of(self, name):
         return self.mixer.info(name) if self.has(name) else None
@@ -222,8 +185,8 @@ class Status:
                                    "(suele pasar al reiniciar el sonido). El guardián las repone en unos segundos; "
                                    "si no está en marcha, elígelas en Salidas.")))
         if self.ubuntu_restore:
-            out.append(("aviso", _("Ubuntu repone al arrancar los ajustes guardados de las tarjetas. Si al hacerlo cambia "
-                                   "los efectos del micrófono de la AE-5, la tarjeta silba hasta reiniciar. "
+            out.append(("aviso", _("Ubuntu repone al arrancar los ajustes guardados de las tarjetas y puede pisar los de "
+                                   "la AE-5; con el ahorro de energía encendido, la tarjeta puede silbar hasta reiniciar. "
                                    "Abre el asistente y aplica «Que Ubuntu no reponga los ajustes al arrancar».")))
         if self.power_save:
             out.append(("aviso", _("El ahorro de energía del audio está encendido: la AE-5 puede sonar metálica. "

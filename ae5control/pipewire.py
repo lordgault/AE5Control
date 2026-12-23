@@ -20,8 +20,10 @@ class PwState:
         self.device_id = None
         self.sink_id = None
         self.sink_name = ""
+        self.sink_label = ""      # nombre para enseñar
         self.source_id = None
         self.source_name = ""
+        self.source_label = ""
         self.routes = []          # nombres de rutas activas de salida
         self.profile = ""
         self.default_sink = False
@@ -40,7 +42,7 @@ class PwState:
         return any("headphones" in r.split(";")[0] for r in self.routes)
 
 
-def _card_of(props):
+def card_of(props):
     for key in ("api.alsa.card", "alsa.card", "api.alsa.pcm.card"):
         if key in props:
             try:
@@ -50,24 +52,30 @@ def _card_of(props):
     return None
 
 
+def dump():
+    """Objetos de PipeWire (pw-dump). Devuelve (lista, error)."""
+    code, out, err = system.run(["pw-dump"], timeout=10)
+    if code != 0:
+        return [], err.strip() or _("pw-dump no está disponible")
+    try:
+        return json.loads(out), ""
+    except ValueError:
+        return [], _("pw-dump devolvió datos no válidos")
+
+
 def state(card_index):
     st = PwState()
     if system.simulated():
         st.ok, st.device_id, st.sink_id, st.source_id = True, 48, 61, 62
         st.sink_name = "alsa_output.pci-0000_03_00.0.analog-stereo"
         st.source_name = "alsa_input.pci-0000_03_00.0.analog-stereo"
+        st.sink_label = st.source_label = "Sound BlasterX AE-5 Plus Estéreo analógico"
         from . import spdif
         st.routes, st.default_sink = ["analog-output-lineout;output-speaker"], True
         st.profile = spdif.device(card_index)[2]
         return st
-    code, out, err = system.run(["pw-dump"], timeout=10)
-    if code != 0:
-        st.error = err.strip() or _("pw-dump no está disponible")
-        return st
-    try:
-        objs = json.loads(out)
-    except ValueError:
-        st.error = _("pw-dump devolvió datos no válidos")
+    objs, st.error = dump()
+    if st.error:
         return st
     default_sink_name = ""
     for o in objs:
@@ -81,7 +89,7 @@ def state(card_index):
         info = o.get("info") or {}
         props = info.get("props") or {}
         if o.get("type") == "PipeWire:Interface:Device" and props.get("device.api") == "alsa" \
-                and _card_of(props) == card_index:
+                and card_of(props) == card_index:
             st.device_id = o.get("id")
             params = info.get("params") or {}
             for r in params.get("Route") or []:
@@ -95,14 +103,14 @@ def state(card_index):
         if o.get("type") != "PipeWire:Interface:Node":
             continue
         same = (st.device_id is not None and props.get("device.id") == st.device_id) or \
-               _card_of(props) == card_index
+               card_of(props) == card_index
         if not same:
             continue
         mc = props.get("media.class", "")
         if mc == "Audio/Sink" and st.sink_id is None:
-            st.sink_id, st.sink_name = o.get("id"), props.get("node.name", "")
+            st.sink_id, st.sink_name, st.sink_label = o.get("id"), props.get("node.name", ""), _label(props)
         elif mc == "Audio/Source" and st.source_id is None:
-            st.source_id, st.source_name = o.get("id"), props.get("node.name", "")
+            st.source_id, st.source_name, st.source_label = o.get("id"), props.get("node.name", ""), _label(props)
     st.default_sink = bool(st.sink_name) and st.sink_name == default_sink_name
     st.ok = st.device_id is not None
     if not st.ok:
@@ -175,6 +183,11 @@ def short_description(desc):
     return f"{name} {rest}".strip() if name else desc
 
 
+def _label(props):
+    """Nombre de un nodo para enseñarlo."""
+    return short_description(props.get("node.description") or props.get("node.nick") or props.get("node.name", "?"))
+
+
 class Node:
     def __init__(self, nid, name, description, card=None):
         self.id = nid
@@ -205,13 +218,7 @@ def nodes(media_class):
     Devuelve (lista de Node, id del predeterminado o None)."""
     if system.simulated():
         return list(_SIM_NODES[media_class]), _sim_default[media_class]
-    code, out, _ = system.run(["pw-dump"], timeout=10)
-    if code != 0:
-        return [], None
-    try:
-        objs = json.loads(out)
-    except ValueError:
-        return [], None
+    objs, _err = dump()
     key = "default.audio.sink" if media_class == "Audio/Sink" else "default.audio.source"
     default_name = ""
     dev_card = {}
@@ -223,7 +230,7 @@ def nodes(media_class):
                 if m.get("key") == key and isinstance(m.get("value"), dict):
                     default_name = m["value"].get("name", "")
         if o.get("type") == "PipeWire:Interface:Device":
-            dev_card[o.get("id")] = _card_of(props)
+            dev_card[o.get("id")] = card_of(props)
     from . import softfx
     result, default_id = [], None
     if default_name == softfx.NODE_NAME:   # el filtro de efectos es la salida: cuenta como la tarjeta a la que manda el sonido
@@ -234,12 +241,11 @@ def nodes(media_class):
             continue
         if props.get("node.name") == softfx.NODE_NAME:
             continue
-        card = _card_of(props)
+        card = card_of(props)
         if card is None:
             card = dev_card.get(props.get("device.id"))
         n = Node(o.get("id"), props.get("node.name", ""),
-                 short_description(props.get("node.description") or props.get("node.nick")
-                                   or props.get("node.name", "?")), card)
+                 _label(props), card)
         result.append(n)
         if n.name == default_name:
             default_id = n.id
@@ -261,13 +267,7 @@ def idle_devices():
     21-12-2026 con la tarjeta integrada de la placa (diagnostico/wpctl_integrada.txt)."""
     if system.simulated():
         return ["Starship/Matisse HD Audio Controller"]
-    code, out, _e = system.run(["pw-dump"], timeout=10)
-    if code != 0:
-        return []
-    try:
-        objs = json.loads(out)
-    except ValueError:
-        return []
+    objs, _err = dump()
     used = set()
     devices = []
     for o in objs:

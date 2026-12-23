@@ -93,18 +93,23 @@ def apply(card, name):
     # Los perfiles guardados antes de la 0.8.10 pueden llevar «Enable InFX»: se ignora.
     failed = [n for n, v in data.get("controls", {}).items()
               if v is not None and n not in NOT_IN_PROFILES and _fits(card, n, v) and not card.set(n, v)]
-    # Cambiar los controles del procesador deja la voz metálica si los efectos
-    # de voz están encendidos; reiniciar su interruptor lo arregla (Entrada 69).
-    from . import infx
-    infx.reset(card)
     card.refresh_mic_boost()   # al cambiar de perfil el micro perdía volumen (Entrada 86)
     return failed
 
 
 def delete(name):
-    f = _file(name)
-    if f.exists():
-        f.unlink()
+    """Borra el perfil y quita sus referencias de la configuración."""
+    _file(name).unlink(missing_ok=True)
+    cfg = config.load()
+    if cfg.get("active_profile") == name:
+        cfg["active_profile"] = ""
+    if cfg.get("startup_load") == f"profile:{name}":
+        cfg["startup_load"] = "last"
+    config.save(cfg)
+
+
+def exists(name):
+    return _file(name).exists()
 
 
 def export(name, dest):
@@ -115,7 +120,12 @@ def import_file(src):
     data = json.loads(src.read_text())
     if "controls" not in data:
         raise ValueError(_("El archivo no es un perfil de AE-5 Control."))
-    name = data.get("name") or src.stem
+    base = name = data.get("name") or src.stem
+    n = 2
+    while exists(name):      # no pisar un perfil que ya está
+        name = f"{base} {n}"
+        n += 1
+    data["name"] = name
     _file(name).write_text(json.dumps(data, indent=2, ensure_ascii=False))
     return name
 

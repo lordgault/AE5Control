@@ -83,7 +83,7 @@ echo 0 | sudo tee /sys/module/snd_hda_intel/parameters/power_save
 
 El ajuste afecta a todas las tarjetas que usan ese driver, como la integrada en la placa y la de la gráfica: tampoco se duermen y gastan algo más. Se deshace desde Diagnóstico, o borrando ese archivo y reiniciando.
 
-**Si prefieres dejar el ahorro encendido,** AE-5 Control mantiene las precauciones de las versiones anteriores: abre la salida y el micrófono mientras cambia los efectos de voz y reinicia su interruptor después. Ayudan, pero no siempre bastan. Con el ahorro apagado no hacen falta y no se usan. En las versiones 0.8.10 y 0.8.15 dábamos otras causas, como «Grabar lo que suena»; con el ahorro apagado, ese interruptor no dio problemas.
+**Si prefieres dejar el ahorro encendido,** AE-5 Control solo mantiene una precaución: reproduce silencio mientras cambia el interruptor general de los efectos del micrófono, para que la tarjeta no se quede silbando. La voz metálica no la evita. Hasta la 0.8.20 había más precauciones, pero no siempre bastaban; se quitaron en la 0.8.25. En las versiones 0.8.10 y 0.8.15 dábamos otras causas, como «Grabar lo que suena»; con el ahorro apagado, ese interruptor no dio problemas.
 
 ### Lo que no hace (todavía)
 
@@ -213,7 +213,7 @@ echo 0 | sudo tee /sys/module/snd_hda_intel/parameters/power_save
 
 The setting affects every card that uses that driver, such as the one built into the motherboard and the graphics card's: they do not sleep either and use a little more power. Undo it from Diagnostics, or delete that file and restart.
 
-**If you prefer to keep power saving on,** AE-5 Control keeps the precautions of earlier versions: it opens the output and the microphone while it changes the voice effects and restarts their switch afterwards. They help, but are not always enough. With power saving off they are not needed and not used. In versions 0.8.10 and 0.8.15 we gave other causes, such as "Record what you hear"; with power saving off, that switch caused no trouble.
+**If you prefer to keep power saving on,** AE-5 Control keeps only one precaution: it plays silence while it changes the main switch of the microphone effects, so the card is not left whistling. It does not prevent the metallic voice. Up to 0.8.20 there were more precautions, but they were not always enough; they were removed in 0.8.25. In versions 0.8.10 and 0.8.15 we gave other causes, such as "Record what you hear"; with power saving off, that switch caused no trouble.
 
 ### Not supported (yet)
 

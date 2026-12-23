@@ -3,7 +3,7 @@
 
 from gi.repository import Adw, Gtk
 
-from .. import config, fixes, system
+from .. import config, fixes
 from .pages import Page
 from .widgets import group
 from ..i18n import _
@@ -11,7 +11,7 @@ from ..i18n import _
 
 class Asistente(Page):
     icon = "emblem-default-symbolic"
-    title = _("Preparar la tarjeta")
+    title = _("Primer arranque")
     subtitle = (_("El programa revisa tu sistema y propone los arreglos que hacen falta para que la "
                 "AE-5 Plus funcione en Ubuntu. Vienen marcados los necesarios; los ajustes "
                 "recomendados, desmarcados. Todo se puede deshacer desde Diagnóstico."))
@@ -22,14 +22,6 @@ class Asistente(Page):
         self.banner_group.add(self.banner)
         self.need_group = self.add(group(_("Arreglos necesarios")))
         self.opt_group = self.add(group(_("Ajustes recomendados"), _("Dependen de tu equipo.")))
-        self.cmd_group = self.add(group(_("Orden para la terminal"),
-                                        _("Si el programa no puede hacerlo él, copia esta orden en la terminal, pulsa Intro, escribe tu contraseña y reinicia.")))
-        self.cmd_label = Gtk.Label(xalign=0, selectable=True, wrap=True, css_classes=["card", "monospace", "cmd-box"])
-        copy = Gtk.Button(label=_("Copiar orden"), halign=Gtk.Align.START)
-        copy.connect("clicked", lambda *_a: (self.app.win.get_clipboard().set(self.cmd_label.get_label()),
-                                            self.app.toast(_("Orden copiada."))))
-        self.cmd_group.add(self.cmd_label)
-        self.cmd_group.add(copy)
         g = self.add(Adw.PreferencesGroup())
         box = Gtk.Box(spacing=8, halign=Gtk.Align.END)
         skip = Gtk.Button(label=_("Ahora no"))
@@ -52,7 +44,6 @@ class Asistente(Page):
         probs = [t for g, t in st.problems() if g == "error"]
         self.banner_group.set_visible(bool(probs))
         self.banner.set_label("⚠ " + "\n⚠ ".join(probs) if probs else "")
-        cmd = ""
         for fx in fixes.build(self.card, st):
             needed = fx.needed()
             grp = self.opt_group if fx.optional else self.need_group
@@ -60,7 +51,8 @@ class Asistente(Page):
             check = Gtk.CheckButton(valign=Gtk.Align.CENTER)
             check.set_active(needed and not fx.optional and not fx.manual)
             check.set_sensitive(needed and not fx.manual)
-            row.add_prefix(check)
+            # Lo que ya está lleva una marca verde; una casilla vacía parecía algo por hacer.
+            row.add_prefix(check if needed else Gtk.Image(icon_name="object-select-symbolic", css_classes=["fix-done"]))
             tags = []
             if not needed:
                 tags.append(_("ya está"))
@@ -82,10 +74,6 @@ class Asistente(Page):
             grp.add(row)
             self.rows.append((grp, row))
             self.items.append((fx, check))
-            if needed and fx.command():
-                cmd = fx.command()
-        self.cmd_group.set_visible(bool(cmd))
-        self.cmd_label.set_label(cmd)
         self.result.set_label("")
 
     def _turn_off(self, _b, fx):

@@ -116,7 +116,6 @@ class Tray:
         self.icon_theme_path = icon_theme_path or ""
         self.build_menu = build_menu
         self.on_activate = on_activate
-        self.tooltip = title
         self.revision = 1
         self.items = {}
         self.root = MenuItem()
@@ -162,20 +161,12 @@ class Tray:
             self.bus.emit_signal(None, MENU_PATH, "com.canonical.dbusmenu", "ItemsPropertiesUpdated",
                                  GLib.Variant("(a(ia{sv})a(ias))", (props, [])))
 
-    def set_tooltip(self, text):
-        self.tooltip = text
-        if self.bus:
-            self.bus.emit_signal(None, ITEM_PATH, "org.kde.StatusNotifierItem", "NewToolTip", None)
-
     def _layout(self, item, depth):
         children = []
         if depth != 0:
             for ch in item.children:
-                children.append(GLib.Variant("(ia{sv}av)", self._layout_tuple(ch, depth - 1)))
+                children.append(GLib.Variant("(ia{sv}av)", self._layout(ch, depth - 1)))
         return (item.id, item.props(), children)
-
-    def _layout_tuple(self, item, depth):
-        return self._layout(item, depth)
 
     # ----- D-Bus -----
     def start(self):
@@ -217,7 +208,7 @@ class Tray:
             "IconThemePath": GLib.Variant("s", self.icon_theme_path),
             "AttentionIconName": GLib.Variant("s", ""),
             "OverlayIconName": GLib.Variant("s", ""),
-            "ToolTip": GLib.Variant("(sa(iiay)ss)", (self.icon_name, [], self.title, self.tooltip)),
+            "ToolTip": GLib.Variant("(sa(iiay)ss)", (self.icon_name, [], self.title, self.title)),
             "ItemIsMenu": GLib.Variant("b", False),
             "Menu": GLib.Variant("o", MENU_PATH),
             "WindowId": GLib.Variant("i", 0),

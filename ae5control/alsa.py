@@ -14,7 +14,6 @@ IFACE_MIXER = 2
 TYPE_BOOLEAN = 1
 TYPE_INTEGER = 2
 TYPE_ENUMERATED = 3
-TYPE_BYTES = 4
 
 
 class AlsaError(Exception):

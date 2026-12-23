@@ -60,7 +60,3 @@ _t = gettext.translation(DOMAIN, str(LOCALEDIR), languages=[LANG], fallback=True
 
 def _(text):
     return _t.gettext(text)
-
-
-def ngettext(singular, plural, n):
-    return _t.ngettext(singular, plural, n)

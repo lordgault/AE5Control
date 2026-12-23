@@ -73,7 +73,9 @@ class ComboRow(Bound):
             return
         k = self.row.get_selected()
         if 0 <= k < len(self.items):
-            self.card.set(self.name, self.items[k])
+            if not self.card.set(self.name, self.items[k]):
+                GLib.idle_add(lambda: (self.refresh(), False)[1])
+                return
             if self.on_change:
                 self.on_change(self.items[k])
 
@@ -108,6 +110,7 @@ class ScaleRow(Bound):
         self.row.add_suffix(self.value)
         self.row.set_sensitive(self.available)
         self._pending = None
+        self._timer = None
         self.scale.connect("value-changed", self._changed)
         self.refresh()
 
@@ -119,7 +122,7 @@ class ScaleRow(Bound):
             return
         # Escribir como mucho cada 60 ms mientras se arrastra.
         self._pending = v
-        if not getattr(self, "_timer", None):
+        if self._timer is None:
             self._timer = GLib.timeout_add(60, self._flush)
 
     def _flush(self):
@@ -145,6 +148,21 @@ def untested_tag():
 
 def experimental_tag():
     return Gtk.Label(label=_("experimental"), css_classes=["tag-untested"], valign=Gtk.Align.CENTER)
+
+
+def plain_row(title, subtitle="", **props):
+    """Fila con textos de fuera (nombres de perfiles, tarjetas, programas), que
+    pueden llevar «&» o «<» y no son marcado de Pango."""
+    row = Adw.ActionRow(use_markup=False, **props)
+    row.set_title(title)
+    row.set_subtitle(subtitle)
+    return row
+
+
+def delete_button(callback):
+    b = Gtk.Button(label=_("Borrar"), valign=Gtk.Align.CENTER, css_classes=["delete-button"])
+    b.connect("clicked", lambda *_a: callback())
+    return b
 
 
 def group(title, description="", untested=False, experimental=False):

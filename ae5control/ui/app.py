@@ -6,7 +6,7 @@ from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk, Gdk, Gio, GLib  # noqa: E402
+from gi.repository import Adw, Gtk, Gdk, Gio, GLib, Pango  # noqa: E402
 
 from .. import __version__, card as C, config, profiles, system  # noqa: E402
 from .pages import (Inicio, Salidas, Efectos, Ecualizador, EfectosSoftware, Microfono, Perfiles,  # noqa: E402
@@ -21,7 +21,6 @@ NAV = [
     (_("SISTEMA"), None),
     ("diag", Diagnostico), ("asistente", Asistente),
 ]
-NAV_LABELS = {"asistente": _("Primer arranque"), "controles": _("Otras tarjetas")}
 
 
 class App(Adw.Application):
@@ -62,21 +61,9 @@ class App(Adw.Application):
         if not config.load().get("first_run_done"):
             self.show_page("asistente")
         self.win.present()
-        # Al abrir la ventana, la voz del micro quedaba metálica con los efectos
-        # de voz encendidos (probado el 21-12-2026, Registro, Entrada 70); se
-        # reinicia su interruptor cuando la ventana ya está en marcha.
-        if self.card.ok:
-            GLib.timeout_add_seconds(2, self._infx_reset)
-
-    def _infx_reset(self):
-        from .. import infx
-        try:
-            infx.reset(self.card)
-        except Exception:
-            pass
-        return False
 
     # ----- ventana -----
+    MIN_SIZE = (900, 400)
     WIN_FILE = "ventana.json"   # aparte de config.json para no pisarse con el guardián
 
     def _restore_size(self):
@@ -84,7 +71,7 @@ class App(Adw.Application):
         w, h, maxed = 1180, 800, False
         try:
             d = json.loads((config.config_dir() / self.WIN_FILE).read_text())
-            w, h = max(600, int(d["width"])), max(400, int(d["height"]))
+            w, h = max(self.MIN_SIZE[0], int(d["width"])), max(self.MIN_SIZE[1], int(d["height"]))
             maxed = bool(d.get("maximized"))
         except (OSError, ValueError, KeyError, TypeError):
             pass
@@ -125,28 +112,35 @@ class App(Adw.Application):
 
     def _build(self):
         self.win = Adw.ApplicationWindow(application=self, title="AE-5 Control")
+        self.win.set_size_request(*self.MIN_SIZE)
         self._restore_size()
         self.toasts = Adw.ToastOverlay()
 
         # Dos columnas, como en las aplicaciones de GNOME: la barra lateral va de arriba
-        # abajo y a su derecha el contenido, con el
-        # selector de tarjeta, el título y la barra de estado.
+        # abajo y a su derecha el contenido, con el selector de tarjeta, el título y la
+        # barra de estado.
         hb = Adw.HeaderBar(show_start_title_buttons=False)
-        hb.set_title_widget(Adw.WindowTitle(title="AE-5 Control",
-                                            subtitle=_("Centro de control de la Sound BlasterX AE-5 Plus")))
-        self.pill_out = Gtk.Label()
+        title = Adw.WindowTitle(title="AE-5 Control", subtitle=_("Centro de control de la Sound BlasterX AE-5 Plus"))
+        hb.set_title_widget(title)
+        self.pill_out = Gtk.Label(ellipsize=Pango.EllipsizeMode.END)
         self.dev_pop = Gtk.Popover()
         self.dev_pop.connect("show", self._fill_devices)
-        self.dev_btn = Gtk.MenuButton(child=self.pill_out, popover=self.dev_pop, css_classes=["pill-menu"],
+        self.dev_btn = Gtk.MenuButton(can_shrink=True, child=self.pill_out, popover=self.dev_pop, css_classes=["pill-menu"],
                                       tooltip_text=_("Elegir la tarjeta de salida y de entrada"))
         hb.pack_start(self.dev_btn)
         menu = Gio.Menu()
         menu.append(_("Acerca de AE-5 Control"), "app.about")
         hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu))
         self.pill_state = Gtk.Label(css_classes=["pill"])
-        self.pill_prof = Gtk.Label(css_classes=["pill", "pill-accent"])
+        self.pill_prof = Gtk.Label(css_classes=["pill", "pill-accent"], ellipsize=Pango.EllipsizeMode.END,
+                                   max_width_chars=24)
         hb.pack_end(self.pill_state)
         hb.pack_end(self.pill_prof)
+        # En una ventana estrecha el título no cabe entre los botones y salía cortado («AE-…»).
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 1120px"))
+        narrow.add_setter(title, "visible", False)
+        narrow.add_setter(self.pill_out, "max-width-chars", 30)
+        self.win.add_breakpoint(narrow)
 
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.stack = Gtk.Stack(hexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE)
@@ -167,7 +161,7 @@ class App(Adw.Application):
             row.key = key
             b = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6, margin_start=6)
             b.append(Gtk.Image.new_from_icon_name(cls.icon))
-            b.append(Gtk.Label(label=NAV_LABELS.get(key, cls.title), xalign=0))
+            b.append(Gtk.Label(label=cls.title, xalign=0))
             row.set_child(b)
             lb.append(row)
             self.nav_rows[key] = (lb, row)
@@ -182,7 +176,7 @@ class App(Adw.Application):
         tv = Adw.ToolbarView(hexpand=True)
         tv.add_top_bar(hb)
         tv.set_content(self.stack)
-        self.statusbar = Gtk.Label(xalign=0, css_classes=["statusbar"])
+        self.statusbar = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=["statusbar"])
         tv.add_bottom_bar(self.statusbar)
 
         body = Gtk.Box()
@@ -287,9 +281,9 @@ class App(Adw.Application):
                 kernel=st.kernel) + sim)
 
     def refresh_all(self):
+        """Estado y página a la vista; las demás se ponen al día al abrirlas (show_page)."""
         self.refresh_status()
-        for p in self.pages.values():
-            p.refresh()
+        self.pages[self.stack.get_visible_child_name()].refresh()
 
     # ----- acciones -----
     def apply_profile(self, name):
@@ -321,6 +315,19 @@ class App(Adw.Application):
                 card=entry["label"]))
         else:
             self.toast(_("No se pudieron poner los efectos: {e}").format(e=err))
+
+    def confirm(self, heading, body, action, callback):
+        """Pregunta antes de algo que no se puede deshacer."""
+        dlg = Adw.AlertDialog(heading=heading, body=body, default_response="cancel", close_response="cancel")
+        dlg.add_response("cancel", _("Cancelar"))
+        dlg.add_response("ok", action)
+        dlg.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.connect("response", lambda _d, r: callback() if r == "ok" else None)
+        dlg.present(self.win)
+
+    def delete_soft_profile(self, entry):
+        self.confirm(_("¿Borrar el perfil «{name}»?").format(name=entry["name"]), _("No se puede deshacer."),
+                     _("Borrar"), lambda: (profiles.soft_delete(entry), self.refresh_all()))
 
     def undo_fix(self, fx):
         from .. import fixes

@@ -4,7 +4,6 @@ y cómo lanzar órdenes en el sistema anfitrión."""
 
 import os
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -25,9 +24,6 @@ ALSA_SERVICES = ("alsa-restore.service", "alsa-state.service")
 POWER_FILE = "/etc/modprobe.d/ae5-ahorro.conf"
 POWER_LINE = "options snd-hda-intel power_save=0"
 POWER_PARAM = "/sys/module/snd_hda_intel/parameters/power_save"
-
-# Subsistemas PCI conocidos de la AE-5 / AE-5 Plus (driver ca0132).
-AE5_SUBSYSTEMS = {"1102:0191": "AE-5 Plus", "1102:0051": "AE-5"}
 
 
 def simulated():
@@ -71,13 +67,6 @@ def run(args, input_text=None, timeout=20):
         return 124, "", _("tiempo agotado")
 
 
-def have(cmd):
-    if packaging() == "flatpak":
-        code, _, _ = run(["sh", "-c", f"command -v {cmd}"])
-        return code == 0
-    return shutil.which(cmd) is not None
-
-
 def kernel():
     return os.uname().release
 
@@ -97,11 +86,9 @@ def find_card(sys_roots=SYS_CODEC_DIRS, proc_root="/proc/asound"):
 
     Lee el nombre y el subsistema del codec en /sys/bus/hdaudio/devices/
     hdaudioCnDm o /sys/class/sound/hwCnDm (vendor_name, chip_name,
-    subsystem_id: datos que el driver ya tiene guardados) y, si no están, el nombre «Creative» de /proc/asound/cards.
-
-    NO se lee /proc/asound/cardN/codec#*: para generarlo, el driver consulta al
-    chip pieza por pieza, y con los efectos de voz encendidos eso deja la voz
-    del micro metálica (probado el 21-12-2026, Registro, Entrada 70).
+    subsystem_id: datos que el driver ya tiene guardados) y, si no están, el
+    nombre «Creative» de /proc/asound/cards. No se lee /proc/asound/cardN/codec#*
+    porque obliga al driver a consultar al chip pieza por pieza.
     """
     if simulated():
         return {"index": 0, "id": "Creative", "codec": "Creative Sound BlasterX AE-5 (simulada)",
