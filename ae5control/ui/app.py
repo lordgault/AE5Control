@@ -28,6 +28,8 @@ class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id=system.APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.win = None
+        self.soft = None                              # soft_card() de la última lectura
+        self.marks = ((None, False), (None, False))   # perfil puesto y si se ha modificado: AE-5, software
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -189,6 +191,7 @@ class App(Adw.Application):
         self.toasts.set_child(body)
         self.win.set_content(self.toasts)
         self.show_page("inicio")
+        GLib.timeout_add_seconds(1, self._marks_tick)
 
     def _nav(self, lb, row):
         self.show_page(row.key)
@@ -200,6 +203,7 @@ class App(Adw.Application):
                 lb.unselect_all()
         target_lb.select_row(target_row)
         self.stack.set_visible_child_name(key)
+        self._read_marks()
         self.pages[key].refresh()
 
     def _fill_devices(self, *_a):
@@ -273,19 +277,52 @@ class App(Adw.Application):
         for c in ("pill-ok", "pill-bad"):
             self.pill_state.remove_css_class(c)
         self.pill_state.add_css_class("pill-ok" if not errors else "pill-bad")
-        sc = self.soft_card()
-        if sc is not None:
-            act = profiles.soft_active(sc[0])
-            prof = _("Plano") if act == "" else (act or _("sin perfil"))
-        else:
-            prof = config.load().get("active_profile") or _("sin perfil")
-        self.pill_prof.set_label(_("Perfil: {name}").format(name=prof))
+        self.soft = self.soft_card()
+        self._read_marks()
         idx = self.card.index if self.card.ok else "-"
         sim = _(" · SIMULADA") if system.simulated() else ""
         self.statusbar.set_label(
             _("AE-5 Control {v} · tarjeta {idx} · modelo {model} · {pkg} · kernel {kernel}").format(
                 v=__version__, idx=idx, model='ae5' if st.ae5_model else '?', pkg=system.packaging(),
                 kernel=st.kernel) + sim)
+
+    # ----- perfil puesto -----
+    # Los controles también cambian sin pasar por un perfil (una barra, la
+    # bandeja, otro programa): se comparan cada segundo con los del perfil.
+    def _read_marks(self):
+        """Mira qué perfil está puesto. True si ha cambiado."""
+        old = self.marks
+        self.marks = (profiles.current(self.card),
+                      profiles.soft_current(self.soft[0]) if self.soft else (None, False))
+        name, modified = self.marks[1 if self.soft else 0]
+        if name == "":
+            name = _("Plano")
+        elif name is None:
+            name = _("sin perfil")
+        self.pill_prof.set_label((_("Perfil: {name} (modificado)") if modified else _("Perfil: {name}")).format(name=name))
+        return self.marks != old
+
+    def _marks_tick(self):
+        if self.win.get_mapped() and self._read_marks():
+            page = self.pages[self.stack.get_visible_child_name()]
+            if hasattr(page, "refresh_profiles"):
+                page.refresh_profiles()
+        return True
+
+    @staticmethod
+    def _mark(key, state):
+        name, modified = state
+        return "" if key != name else "modified" if modified else "on"
+
+    def profile_mark(self, name):
+        """"on" si el perfil de la AE-5 está puesto, "modified" si después se ha cambiado algo, o ""."""
+        return self._mark(name, self.marks[0])
+
+    def soft_mark(self, entry):
+        """Lo mismo para un perfil por software. Los de otra tarjeta: el último que se puso en ella."""
+        if self.soft and entry["card"] == self.soft[0]:
+            return self._mark("" if entry.get("flat") else entry["name"], self.marks[1])
+        return "on" if profiles.soft_is_active(entry) else ""
 
     def refresh_all(self):
         """Estado y página a la vista; las demás se ponen al día al abrirlas (show_page)."""

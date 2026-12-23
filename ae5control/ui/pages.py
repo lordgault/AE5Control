@@ -240,15 +240,17 @@ class Inicio(Live, Page):
         self.in_row.set_subtitle(st.pw.source_label or _("PipeWire no muestra la entrada"))
         self.in_vol.show(st.pw.source_id, v, m)
 
+        self.refresh_profiles()
+
+    def refresh_profiles(self):
         clear(self.prof_box)
-        active = config.load().get("active_profile", "")
         for _theme, title, items in profiles.by_theme():
             if not items:
                 continue
             self.prof_box.append(Gtk.Label(label=title, xalign=0, css_classes=["dim-label", "caption"]))
             flow = pill_flow()
             for name, _note in items:
-                b = Gtk.Button(label=name, css_classes=["pill-button"] + (["active-profile"] if name == active else []))
+                b = Gtk.Button(label=name, css_classes=["pill-button"] + MARK_CSS[self.app.profile_mark(name)])
                 b.connect("clicked", lambda _b, n=name: self.app.apply_profile(n))
                 flow.append(b)
             self.prof_box.append(flow)
@@ -256,13 +258,12 @@ class Inicio(Live, Page):
         for g in self.soft_groups:
             self.widget.remove(g)
         self.soft_groups = []
-        for _card_name, label, entries in profiles.soft_groups(self.app.soft_card()):
+        for _card_name, label, entries in profiles.soft_groups(self.app.soft):
             g = group(_("Perfiles rápidos para {card}").format(card=GLib.markup_escape_text(label)),
                       _("Efectos por software. Al pulsar uno, el sonido pasa a esta tarjeta con esos efectos."))
             flow = pill_flow()
             for e in entries:
-                b = Gtk.Button(label=e["name"], css_classes=["pill-button"] + (
-                    ["active-profile"] if profiles.soft_is_active(e) else []))
+                b = Gtk.Button(label=e["name"], css_classes=["pill-button"] + MARK_CSS[self.app.soft_mark(e)])
                 b.connect("clicked", lambda _b, e=e: self.app.apply_soft_profile(e))
                 flow.append(b)
             g.add(flow)
@@ -582,6 +583,8 @@ class Microfono(Live, Page):
         threading.Thread(target=mictest.run, args=(self.card.index, phase), daemon=True).start()
 
 
+# Cómo se pinta un perfil según App.profile_mark() y App.soft_mark().
+MARK_CSS = {"on": ["active-profile"], "modified": ["modified-profile"], "": []}
 THEME_ICONS = {"games": "input-gaming-symbolic", "music": "audio-x-generic-symbolic",
                "movies": "video-x-generic-symbolic", "user": "avatar-default-symbolic"}
 
@@ -598,15 +601,17 @@ class Perfiles(Page):
         g.add(self.box)
 
     def refresh(self):
+        self.refresh_profiles()
+
+    def refresh_profiles(self):
         clear(self.box)
-        active = config.load().get("active_profile", "")
         for theme, title, items in profiles.by_theme():
             head = Gtk.Box(spacing=10, css_classes=["section-head"])
             head.append(Gtk.Image(icon_name=THEME_ICONS[theme], css_classes=["section-icon"]))
             head.append(Gtk.Label(label=title, xalign=0, css_classes=["heading"]))
             self.box.append(head)
             grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True)
-            cards = [self._profile_card(name, note, name == active) for name, note in items]
+            cards = [self._profile_card(name, note, self.app.profile_mark(name)) for name, note in items]
             if theme == "user":
                 cards += [self._action_card("+ " + _("Nuevo perfil"), _("Guardar lo actual como perfil nuevo"), self._new),
                           self._action_card(_("Importar un perfil…"), _("Archivo .json exportado desde AE-5 Control"),
@@ -627,9 +632,10 @@ class Perfiles(Page):
         b.connect("clicked", callback)
         return b
 
-    def _profile_card(self, name, note, active):
-        card = Gtk.Box(css_classes=["card", "profile-card"] + (["active-profile"] if active else []))
-        card.append(self._card_button(name, _("Activo") if active else note, lambda _b: self.app.apply_profile(name)))
+    def _profile_card(self, name, note, mark):
+        card = Gtk.Box(css_classes=["card", "profile-card"] + MARK_CSS[mark])
+        note = {"on": _("Activo"), "modified": _("Modificado")}.get(mark, note)
+        card.append(self._card_button(name, note, lambda _b: self.app.apply_profile(name)))
         pop = Gtk.Popover(css_classes=["menu"], has_arrow=False)
         menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         for label, action, css in ((_("Guardar aquí lo actual"), self._overwrite, []),
@@ -1131,7 +1137,7 @@ class EfectosSoftware(Page):
         self.app.toast(_("Perfil «{name}» guardado para {card}.").format(name=name, card=pc[1]))
         self.app.refresh_all()
 
-    def _refresh_profiles(self):
+    def refresh_profiles(self):
         for r in self.p_rows:
             self.pg.remove(r)
         for r in self.o_rows:
@@ -1142,7 +1148,7 @@ class EfectosSoftware(Page):
         self.p_entry.set_sensitive(pc is not None)
         mine = [profiles.soft_flat(*pc)] + profiles.soft_list(pc[0]) if pc else []
         others = [e for e in profiles.soft_list() if not pc or e["card"] != pc[0]]
-        self.p_rows = [self._profile_row(e, _("En uso") if profiles.soft_is_active(e) else "") for e in mine]
+        self.p_rows = [self._profile_row(e, {"on": _("En uso"), "modified": _("Modificado")}.get(self.app.soft_mark(e), "")) for e in mine]
         self.o_rows = [self._profile_row(e, e["label"], overwrite=False) for e in others]
         for r in self.p_rows:
             self.pg.add(r)
@@ -1269,4 +1275,4 @@ class EfectosSoftware(Page):
             sc.set_value(v)
             val.set_label(self._band_fmt(v))
         self._upd = False
-        self._refresh_profiles()
+        self.refresh_profiles()

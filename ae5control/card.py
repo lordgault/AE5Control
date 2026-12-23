@@ -35,6 +35,13 @@ JACKS = (HP_JACK, "Mic Jack", "Line Out Front Jack", "Line Out CLFE Jack")
 AE5_CONTROLS = (HP_GAIN, SOUND_FILTER)
 
 
+def eq_curve(get):
+    """La curva en dB. `get(control, valor si falta)` da el valor de un control."""
+    preset = EQ_PRESETS.get(get(EQ_PRESET, "Flat"), EQ_PRESETS["Flat"])
+    values = [get(name, EQ_ZERO) for name in EQ_BANDS]
+    return [db if v == EQ_ZERO else v - EQ_ZERO for db, v in zip(preset, values)]
+
+
 class Card:
     """Una tarjeta ALSA. Sin índice, busca la AE-5."""
 
@@ -128,12 +135,7 @@ class Card:
     def eq_curve(self):
         """Los dB que suenan en cada banda. Con un preset, el driver deja las
         bandas a 0 aunque suene la curva del preset."""
-        preset = EQ_PRESETS.get(self.get(EQ_PRESET), EQ_PRESETS["Flat"])
-        out = []
-        for name, db in zip(EQ_BANDS, preset):
-            v = self.get(name, EQ_ZERO)
-            out.append(db if v == EQ_ZERO else v - EQ_ZERO)
-        return out
+        return eq_curve(self.get)
 
     def set_eq_band(self, i, db):
         """Cambia una banda. Si había un preset, la curva pasa a ser del

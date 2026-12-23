@@ -9,7 +9,7 @@ import json
 import re
 
 from . import alsa, config
-from .card import EQ_BANDS, EQ_PRESET, EQ_ZERO
+from .card import EQ_BANDS, EQ_ON, EQ_PRESET, EQ_ZERO, eq_curve
 from .i18n import _
 
 # Controles que entran en un perfil (si la tarjeta los tiene).
@@ -103,6 +103,60 @@ def apply(card, name):
               if v is not None and n not in NOT_IN_PROFILES and _fits(card, n, v) and not card.set(n, v)]
     card.refresh_mic_boost()   # al cambiar de perfil el micro perdía volumen (Entrada 86)
     return failed
+
+
+OUTFX = "Enable OutFX Playback Switch"
+EFFECTS = ("Surround", "Crystalizer", "Dialog Plus", "Smart Volume", "X-Bass")
+
+
+def _sounding(ctrls):
+    """Los controles, sin lo que no se oye: la intensidad de un efecto apagado,
+    el preset del ecualizador apagado o, sin «Efectos activados», todos los
+    efectos (en ca0132.c, ese interruptor los apaga)."""
+    out = {n: v for n, v in ctrls.items() if n != OUTFX and not n.startswith(("FX: ", "EQ Band"))}
+    general = ctrls.get(OUTFX, True)
+    for fx in EFFECTS:
+        if general and ctrls.get(f"FX: {fx} Playback Switch"):
+            out.update({n: v for n, v in ctrls.items() if n.startswith(f"FX: {fx} ")})
+    eq = general and ctrls.get(EQ_ON)
+    out["curva"] = [float(v) for v in eq_curve(ctrls.get)] if eq else [0.0] * len(EQ_BANDS)
+    return out
+
+
+def matches(card, name, now=None):
+    """True si poner ese perfil no cambiaría lo que se oye ahora."""
+    try:
+        ctrls = load(name).get("controls", {})
+    except (OSError, ValueError):
+        return False
+    now = capture(card) if now is None else now
+    after = dict(now)
+    if ctrls.get(EQ_PRESET):
+        after.update({n: EQ_ZERO for n in EQ_BANDS if n in now})     # lo que hace Card.set con un preset
+    after.update({n: v for n, v in ctrls.items()
+                  if n in now and v is not None and n not in NOT_IN_PROFILES and _fits(card, n, v)})
+    return _sounding(after) == _sounding(now)
+
+
+def _which(active, names, is_on):
+    """(nombre, modificado): el perfil puesto si sigue igual; si no, otro que
+    coincida con lo que hay; si no hay ninguno, el puesto, ya modificado."""
+    order = ([active] if active in names else []) + [n for n in names if n != active]
+    for n in order:
+        if is_on(n):
+            return n, False
+    return (active, True) if active in names else (None, False)
+
+
+def current(card):
+    """(perfil de la AE-5 que está puesto o None, True si se ha cambiado algo desde entonces)."""
+    active = config.load().get("active_profile", "")
+    if card is None or not card.ok:
+        return active or None, False
+    now = capture(card)
+    # Los del usuario antes que los predeterminados, si coinciden varios.
+    names = [n for _theme, _title, items in reversed(by_theme()) for n, _note in items]
+    return _which(active, names, lambda n: matches(card, n, now))
 
 
 def delete(name):
@@ -345,6 +399,30 @@ def soft_active(card_name):
     return (config.load().get("soft_active") or {}).get(card_name)
 
 
+def _soft_values(entry):
+    from . import softfx
+    if entry.get("flat"):
+        values = softfx.DEFAULTS
+    else:
+        values = json.loads(entry["path"].read_text()).get("softfx") or {}
+    return {k: (list(v) if isinstance(v, list) else v) for k, v in values.items() if k in SOFTFX_KEYS}
+
+
+def soft_current(card_name):
+    """Como current(), para los efectos por software de una tarjeta. «Plano» es ""."""
+    from . import softfx
+    now = softfx.settings()
+    entries = {_key(e): e for e in [soft_flat(card_name, "")] + soft_list(card_name)}
+
+    def is_on(key):
+        try:
+            return softfx.controls(dict(now, enabled=True, **_soft_values(entries[key]))) == softfx.controls(now)
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+
+    return _which(soft_active(card_name), list(entries), is_on)
+
+
 def soft_is_active(entry):
     return soft_active(entry["card"]) == _key(entry)
 
@@ -373,13 +451,8 @@ def soft_apply(entry, ae5_index):
     """Pone los efectos del perfil, los activa y manda el sonido a su tarjeta
     (si está conectada). Devuelve (ok, error)."""
     from . import pipewire, softfx
-    if entry.get("flat"):
-        values = {k: (list(v) if isinstance(v, list) else v)
-                  for k, v in softfx.DEFAULTS.items() if k in SOFTFX_KEYS}
-    else:
-        values = (json.loads(entry["path"].read_text()).get("softfx") or {})
     s = softfx.settings()
-    s.update({k: v for k, v in values.items() if k in SOFTFX_KEYS})
+    s.update(_soft_values(entry))
     s["enabled"] = True
     softfx.save_settings(s)
     _set_active(entry["card"], _key(entry))

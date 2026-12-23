@@ -10,7 +10,7 @@ from unittest import mock
 
 os.environ["AE5_SIMULAR"] = "1"
 
-from ae5control import card as C, fixes, pipewire, profiles  # noqa: E402
+from ae5control import card as C, config, fixes, pipewire, profiles, softfx  # noqa: E402
 
 
 class ConCarpeta(unittest.TestCase):
@@ -55,6 +55,65 @@ class Temas(ConCarpeta):
         self.assertEqual(len(self.themes()["user"]), 10)
         profiles.ensure_factory(self.card)
         self.assertEqual(list(self.themes()["user"]), [names["rock"]])
+
+
+class PerfilPuesto(ConCarpeta):
+    """La marca seguía en Rock al mover una banda (Patrick, 23-12-2026)."""
+
+    def setUp(self):
+        super().setUp()
+        profiles.ensure_default(self.card)       # «Plano»
+        profiles.ensure_factory(self.card)
+        self.put("Rock")
+
+    def put(self, name):
+        self.assertEqual(profiles.apply(self.card, name), [])
+        config.save(dict(config.load(), active_profile=name))
+
+    def test_cada_uno_se_reconoce(self):
+        for name in profiles.list_profiles():
+            self.put(name)
+            self.assertEqual(profiles.current(self.card), (name, False))
+
+    def test_mover_una_banda_y_volver(self):
+        self.card.set_eq_band(3, 7)
+        self.assertEqual(profiles.current(self.card), ("Rock", True))
+        self.card.set(C.EQ_PRESET, "Rock")
+        self.assertEqual(profiles.current(self.card), ("Rock", False))
+
+    def test_poner_a_cero_es_plano(self):
+        self.card.set(C.EQ_PRESET, "Flat")
+        self.assertEqual(profiles.current(self.card), ("Plano", False))
+
+    def test_apagar_los_efectos_es_plano(self):
+        self.card.set(profiles.OUTFX, False)
+        self.assertEqual(profiles.current(self.card), ("Plano", False))
+
+    def test_lo_que_no_se_oye_no_cuenta(self):
+        self.card.set("FX: X-Bass Playback Volume", 12)      # X-Bass está apagado en Rock
+        self.assertEqual(profiles.current(self.card), ("Rock", False))
+        self.card.set("FX: X-Bass Playback Switch", True)
+        self.assertEqual(profiles.current(self.card), ("Rock", True))
+
+    def test_guardado_por_el_usuario(self):
+        self.card.set_eq_band(0, 5)
+        profiles.save(self.card, "Mío")
+        self.assertEqual(profiles.current(self.card), ("Mío", False))
+
+    def test_sin_perfil(self):
+        self.card.set_eq_band(0, 5)
+        config.save(dict(config.load(), active_profile="borrado"))
+        self.assertEqual(profiles.current(self.card), (None, False))
+
+    def test_por_software(self):
+        s = dict(softfx.settings(), enabled=True, bass=6.0)
+        profiles.soft_save("Pelis", "usb", "USB", s)
+        softfx.save_settings(s)
+        self.assertEqual(profiles.soft_current("usb"), ("Pelis", False))
+        softfx.save_settings(dict(s, bass=3.0))
+        self.assertEqual(profiles.soft_current("usb"), ("Pelis", True))
+        softfx.save_settings(dict(s, bass=0.0))
+        self.assertEqual(profiles.soft_current("usb"), ("", False))
 
 
 class Curva(ConCarpeta):

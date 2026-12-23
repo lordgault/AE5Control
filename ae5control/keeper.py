@@ -238,16 +238,17 @@ class Keeper:
 
     # ----- menú de la bandeja -----
     def _menu_signature(self, cfg):
-        """Lo que decide las marcas del menú y no son controles de la tarjeta."""
-        return (cfg.get("active_profile", ""), json.dumps(cfg.get("soft_active") or {}, sort_keys=True),
+        """Lo que decide las marcas del menú."""
+        return (cfg.get("active_profile", ""), profiles.current(self.card), json.dumps(cfg.get("softfx") or {}, sort_keys=True), json.dumps(cfg.get("soft_active") or {}, sort_keys=True),
                 tuple(profiles.list_profiles()), cfg.get("output_mode"))
 
     def menu(self):
         from .tray import MenuItem
         c = self.card
         ok = bool(c and c.ok)
-        cfg = config.load()
-        active = cfg.get("active_profile", "")
+        # Con el perfil modificado no se marca ninguno.
+        name, modified = profiles.current(c)
+        active = None if modified else name
         prof_items = []
         for _theme, title, items in profiles.by_theme():
             if items:
@@ -261,7 +262,7 @@ class Keeper:
             prof_items.append(MenuItem(separator=True))
             prof_items += [MenuItem(f"{e['name']} · {e['label']}",
                                     callback=lambda e=e: profiles.soft_apply(e, c.index if ok else None),
-                                    toggle="radio", checked=profiles.soft_is_active(e))
+                                    toggle="radio", checked=self._soft_checked(e, cur))
                            for e in soft]
         prof_items = prof_items or [MenuItem(_("(no hay perfiles)"), enabled=False)]
         out = c.get(OUTPUT_SELECT) if ok else None
@@ -292,6 +293,12 @@ class Keeper:
             MenuItem(separator=True),
             MenuItem(_("Salir (hasta el próximo inicio de sesión)"), callback=self.loop.quit),
         ]
+
+    @staticmethod
+    def _soft_checked(entry, cur):
+        if cur is None or entry["card"] != cur.name:
+            return profiles.soft_is_active(entry)
+        return profiles.soft_current(cur.name) == ("" if entry.get("flat") else entry["name"], False)
 
     def _profile(self, name):
         profiles.apply(self.card, name)
