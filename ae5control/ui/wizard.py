@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Asistente de primer arranque: revisa el sistema y propone los arreglos."""
 
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, GLib, Gtk
 
 from .. import config, fixes
 from .pages import Page
@@ -66,8 +66,9 @@ class Asistente(Page):
                 row.add_suffix(b)
             if fx.manual and needed:
                 tags.append(_("a mano"))
-                b = Gtk.Button(label=_("Abrir Sonido"), valign=Gtk.Align.CENTER)
-                b.connect("clicked", lambda _b, f=fx: self.app.toast(f.apply()[1]))
+                b = Gtk.Button(label=_("Elegirla"), valign=Gtk.Align.CENTER)
+                b.connect("clicked", lambda _b, f=fx: (self.app.toast(f.apply()[1]),
+                                                            GLib.timeout_add(800, self._later)))
                 row.add_suffix(b)
             for t in tags:
                 row.add_suffix(Gtk.Label(label=t, css_classes=["tag-done" if t == _("ya está") else "tag"], valign=Gtk.Align.CENTER))
@@ -75,6 +76,10 @@ class Asistente(Page):
             self.rows.append((grp, row))
             self.items.append((fx, check))
         self.result.set_label("")
+
+    def _later(self):
+        self.app.refresh_all()
+        return False
 
     def _turn_off(self, _b, fx):
         ok, msg = fx.undo()

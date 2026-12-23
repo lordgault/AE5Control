@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import config, system
+from . import config, pipewire, system
 from .card import FRONT_SW, MIC_BOOST
 from .i18n import _
 
@@ -94,7 +94,8 @@ class LineoutRoute(Fix):
     id = "lineout-route"
     title = _("Usar la salida «Línea de salida / Altavoz»")
     why = _("Las salidas «Auriculares / …» de PipeWire silencian la salida principal («Front») y la tarjeta queda muda. "
-            "Elígela tú en Configuración → Sonido → Salida: el programa no cambia rutas de PipeWire.")
+            "PipeWire las elige solo al desenchufar y volver a enchufar; el guardián, si está en marcha, lo corrige "
+            "en unos segundos.")
     manual = True
 
     def needed(self):
@@ -102,6 +103,8 @@ class LineoutRoute(Fix):
         return pw.ok and not pw.digital and not pw.lineout_route
 
     def apply(self):
+        if pipewire.use_lineout(self.status.pw):
+            return True, _("Elegida la salida «Línea de salida / Altavoz».")
         try:
             subprocess.Popen(system.host_cmd(["gnome-control-center", "sound"]),
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

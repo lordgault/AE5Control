@@ -257,7 +257,7 @@ class Status:
                                    "como la de auriculares, no suenan.")))
         if self.pw.ok and self.pw.headphones_route and not self.pw.digital:
             out.append(("error", _("En Configuración → Sonido está elegida una salida «Auriculares / …», que silencia la salida principal («Front»). "
-                                   "Elige «Línea de salida / Altavoz – CA0132».")))
+                                   "El guardián la corrige en unos segundos; si no, elige «Línea de salida / Altavoz» en Primer arranque.")))
         if self.pw.ok and not self.pw.default_sink:
             out.append(("aviso", _("La AE-5 no es la salida de sonido predeterminada.")))
         if not self.pw.ok:

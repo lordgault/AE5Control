@@ -28,6 +28,7 @@ class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id=system.APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.win = None
+        self._state = None                            # controles que cambian el estado, para notar cambios de fuera
         self.soft = None                              # soft_card() de la última lectura
         self.marks = ((None, False), (None, False))   # perfil puesto y si se ha modificado: AE-5, software
 
@@ -303,7 +304,15 @@ class App(Adw.Application):
         return self.marks != old
 
     def _marks_tick(self):
-        if self.win.get_mapped() and self._read_marks():
+        if not self.win.get_mapped():
+            return True
+        # Enchufar, silenciar o el guardián cambian el estado: se nota en estos controles.
+        state = [self.card.get(n) for n in (C.FRONT_SW, C.OUTPUT_SELECT, C.AUTO_DETECT)] + self.card.jacks()
+        if state != self._state:
+            first, self._state = self._state is None, state
+            if not first:
+                GLib.timeout_add(500, lambda: (self.refresh_all(), False)[1])
+        if self._read_marks():
             page = self.pages[self.stack.get_visible_child_name()]
             if hasattr(page, "refresh_profiles"):
                 page.refresh_profiles()

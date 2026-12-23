@@ -8,6 +8,8 @@ Arranca con la sesión. Hace tres cosas:
 2. Cada 2 segundos: si PipeWire ha apagado la detección automática al cambiar
    de ruta o de perfil (Registro, Entradas 14 y 15), vuelve a poner los dos
    controles. Con la detección encendida no interviene.
+   También corrige lo que hace PipeWire al desenchufar y enchufar: elegir una
+   salida «Auriculares / …», que silencia la toma trasera (Registro, Entrada 107).
 3. Cada 10 segundos guarda el estado de los controles de sonido, para poder
    recuperarlo en el próximo inicio («lo último que dejé»).
 Además pone el icono en la bandeja con su menú.
@@ -24,7 +26,7 @@ from pathlib import Path
 from gi.repository import GLib
 
 from . import config, infx, pipewire, profiles, softfx, spdif, system
-from .card import Card, OUTPUT_SELECT, AUTO_DETECT, MIC_BOOST, outputs_ok
+from .card import Card, OUTPUT_SELECT, AUTO_DETECT, FRONT_SW, MIC_BOOST, outputs_ok
 from .i18n import _
 
 INTERVAL = 2
@@ -164,6 +166,8 @@ class Keeper:
         self.pending = {}           # controles que no se pudieron poner al iniciar (solo «Enable InFX»)
         self.pending_tries = 0
         self.menu_sig = None
+        self.jacks = None           # tomas enchufadas en la última pasada
+        self.route_tries = 0
         self.loop = GLib.MainLoop()
 
     # ----- tarjeta -----
@@ -184,6 +188,7 @@ class Keeper:
             if not outputs_ok(self.card, cfg):
                 apply_outputs(self.card, cfg)
                 log(_("PipeWire había restablecido los ajustes: vueltos a poner."))
+            self._keep_sound()
             if self.pending and self.tick % 5 == 0:
                 self.pending_tries += 1
                 for n, v in list(self.pending.items()):
@@ -220,6 +225,32 @@ class Keeper:
             log(f"Error: {e}")
             self.card = None
         return True
+
+    ROUTE_TRIES = 5
+
+    def _keep_sound(self):
+        """Tras enchufar o desenchufar: la salida que suena y la ganancia del micro."""
+        jacks = dict(self.card.jacks())
+        if jacks != self.jacks:
+            if self.jacks and jacks.get("Mic Jack") and not self.jacks.get("Mic Jack"):
+                # El driver rehace la entrada al enchufar y la ganancia puede perderse, como en la Entrada 86.
+                GLib.timeout_add(1500, lambda: (self.card and self.card.refresh_mic_boost(), False)[1])
+            self.jacks, self.route_tries = jacks, 0
+        # «Front» apagado cuesta poco de leer; solo entonces se pregunta a PipeWire por qué.
+        if self.card.get(FRONT_SW, True):
+            self.route_tries = 0
+        elif self.route_tries < self.ROUTE_TRIES:
+            self.route_tries += 1
+            pw = pipewire.state(self.card.index)
+            if pw.headphones_route and not pw.digital and pipewire.use_lineout(pw):
+                log(_("PipeWire había elegido una salida «Auriculares», que no suena: puesta «Línea de salida / Altavoz»."))
+                GLib.timeout_add(700, self._after_route)     # cambiar de ruta restablece «Output Select»
+
+    def _after_route(self):
+        cfg = config.load()
+        if self.card is not None and self.card.ok and not outputs_ok(self.card, cfg):
+            apply_outputs(self.card, cfg)
+        return False
 
     def _initial(self):
         cfg = config.load()

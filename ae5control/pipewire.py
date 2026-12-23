@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Consultas a PipeWire con pw-dump y wpctl (solo lectura, salvo el volumen).
+"""Consultas a PipeWire con pw-dump y wpctl .
 
-El programa NO cambia rutas ni perfiles de PipeWire: un `pw-cli set-param ...
-Route` a ciegas pasó la tarjeta a S/PDIF (Registro, Entrada 15). Si la ruta
-no es la buena, se le dice al usuario cómo elegirla en GNOME.
+Se cambian el volumen, el silencio, la tarjeta predeterminada y una sola ruta
+(use_lineout). Nunca con `pw-cli set-param ... Route` a ciegas, que pasó la
+tarjeta a S/PDIF (Registro, Entrada 15).
 """
 
 import json
@@ -11,6 +11,10 @@ import re
 
 from . import system
 from .i18n import _
+
+
+# La ruta que hace sonar la toma trasera. Las «Auriculares / …» silencian «Front».
+LINEOUT = "analog-output-lineout;output-speaker"
 
 
 class PwState:
@@ -25,6 +29,7 @@ class PwState:
         self.source_name = ""
         self.source_label = ""
         self.routes = []          # nombres de rutas activas de salida
+        self.lineout_index = None  # número de la ruta «Línea de salida / Altavoz»
         self.profile = ""
         self.default_sink = False
         self.sink_muted = False
@@ -97,6 +102,8 @@ def state(card_index):
             for r in params.get("Route") or []:
                 if r.get("direction") == "Output":
                     st.routes.append(r.get("name", ""))
+            st.lineout_index = next((r.get("index") for r in params.get("EnumRoute") or []
+                                     if r.get("direction") == "Output" and r.get("name") == LINEOUT), None)
             for p in params.get("Profile") or []:
                 st.profile = p.get("name", "")
     for o in objs:
@@ -168,6 +175,18 @@ def set_mute(node_id, muted):
     return code == 0
 
 
+def use_lineout(st):
+    """Elige la ruta «Línea de salida / Altavoz». wpctl busca él mismo a qué
+    parte de la tarjeta corresponde; al darlo a mano con pw-cli se equivocó
+    (pasó a la salida óptica; Registro, Entrada 15)."""
+    if system.simulated():
+        return True
+    if st.sink_id is None or st.lineout_index is None or st.digital:
+        return False
+    code, _, _ = system.run(["wpctl", "set-route", str(st.sink_id), str(st.lineout_index)])
+    return code == 0
+
+
 def set_default(node_id):
     if system.simulated() or node_id is None:
         return True
@@ -190,7 +209,9 @@ def short_description(desc):
     m = re.match(r"^[^\[]*\[([^\]]+)\]\s*(.*)$", desc)
     if not m:
         return desc
-    name = m.group(1).strip()
+    # En algunos arranques la AE-5 se identifica como otra (Audigy Fx) y solo
+    # aparece en la lista de modelos.
+    name = next((p for p in m.group(1).split(" / ") if "AE-5" in p), m.group(1)).strip()
     rest = m.group(2).strip()
     if rest.startswith("("):     # paréntesis con el códec, que puede llevar corchetes dentro
         depth, end = 0, len(rest)
