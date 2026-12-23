@@ -8,7 +8,7 @@ from gi.repository import Adw, Gtk, GLib
 
 from .. import card as C, config, pipewire, profiles, fixes, system, i18n, spdif
 from ..i18n import _
-from .widgets import SwitchRow, ComboRow, ScaleRow, group, delete_button, plain_row
+from .widgets import SwitchRow, ComboRow, ScaleRow, group, combo_row, delete_button, plain_row
 
 GAIN_LABELS = {"Low (16-31 Ohms)": _("Baja (16-31 Ω)"), "Medium (32-149 Ohms)": _("Media (32-149 Ω)"),
                "High (150-600 Ohms)": _("Alta (150-600 Ω)")}
@@ -39,6 +39,26 @@ def as_list(texts):
     return texts[0] if len(texts) == 1 else "\n".join("• " + t for t in texts)
 
 
+PAGE_WIDTH = 1000     # ancho máximo del contenido, en píxeles
+
+
+def widen(page):
+    """Ensancha un Adw.PreferencesPage. libadwaita limita su contenido a 600 px y
+    no da una propiedad para cambiarlo: se busca el Adw.Clamp que lleva dentro.
+    Si una versión futura no lo tuviera, se queda el ancho de fábrica."""
+    todo = [page]
+    while todo:
+        w = todo.pop()
+        if isinstance(w, Adw.Clamp):
+            w.set_maximum_size(PAGE_WIDTH)
+            w.set_tightening_threshold(PAGE_WIDTH)
+            return
+        child = w.get_first_child()
+        while child:
+            todo.append(child)
+            child = child.get_next_sibling()
+
+
 class Page:
     icon = ""
     title = ""
@@ -49,13 +69,14 @@ class Page:
         self.card = app.card
         self.bound = []
         self.widget = Adw.PreferencesPage()
+        widen(self.widget)
         head = Adw.PreferencesGroup()
         box = Gtk.Box(spacing=14)
         ic = Gtk.Image.new_from_icon_name(self.icon)
         ic.set_pixel_size(22)
         ic_bin = Gtk.Box(css_classes=["page-icon"], valign=Gtk.Align.CENTER)
         ic_bin.append(ic)
-        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
         texts.append(Gtk.Label(label=self.title, xalign=0, css_classes=["title-1"]))
         texts.append(Gtk.Label(label=self.subtitle, xalign=0, wrap=True, css_classes=["dim-label"]))
         box.append(ic_bin)
@@ -336,7 +357,7 @@ class Salidas(Page):
         self.spdif_modes = []
         self.spdif_labels = spdif.mode_labels()
         self.spdif_model = Gtk.StringList()
-        self.spdif_row = Adw.ComboRow(title=_("Modo"), model=self.spdif_model)
+        self.spdif_row = combo_row(title=_("Modo"), model=self.spdif_model)
         self.spdif_row.connect("notify::selected", self._spdif_changed)
         g.add(self.spdif_row)
         self.pass_row = Adw.SwitchRow(title=_("Paso directo de AC3 y DTS"),
@@ -591,12 +612,12 @@ class Perfiles(Page):
         self.tray_row.connect("notify::active", self._tray_changed)
         g.add(self.tray_row)
         self.startup_model = Gtk.StringList()
-        self.window_row = Adw.ComboRow(title=_("Al iniciar sesión, mostrar"),
+        self.window_row = combo_row(title=_("Al iniciar sesión, mostrar"),
                                        model=Gtk.StringList.new([_("Solo el icono en la bandeja"),
                                                                  _("La ventana del programa")]))
         self.window_row.connect("notify::selected", self._window_changed)
         g.add(self.window_row)
-        self.startup_row = Adw.ComboRow(title=_("Al iniciar sesión, cargar"), model=self.startup_model)
+        self.startup_row = combo_row(title=_("Al iniciar sesión, cargar"), model=self.startup_model)
         self.startup_row.connect("notify::selected", self._startup_changed)
         g.add(self.startup_row)
         self.startup_values = []
@@ -606,7 +627,7 @@ class Perfiles(Page):
         g = self.add(group(_("Programa")))
         self.lang_values = ["auto"] + list(i18n.LANGS)
         labels = [_("Automático")] + list(i18n.LANGS.values())
-        self.lang_row = Adw.ComboRow(title=_("Idioma de la interfaz"),
+        self.lang_row = combo_row(title=_("Idioma de la interfaz"),
                                      subtitle=_("Se aplica al volver a abrir el programa"),
                                      model=Gtk.StringList.new(labels))
         cur = config.load().get("language", "auto")
@@ -906,7 +927,7 @@ class Controles(Page):
         g = self.add(group(_("Tarjeta")))
         self.cards = []
         self.card_model = Gtk.StringList()
-        self.card_row = Adw.ComboRow(title=_("Tarjeta"), model=self.card_model)
+        self.card_row = combo_row(title=_("Tarjeta"), model=self.card_model)
         self.card_row.connect("notify::selected", self._card_changed)
         g.add(self.card_row)
         self.ctl_group = None
