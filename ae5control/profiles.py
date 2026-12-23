@@ -96,11 +96,32 @@ def _fits(card, name, value):
     return True
 
 
-def apply(card, name):
+def _already(card, name, value):
+    """True si la tarjeta ya tiene ese valor y no hace falta escribirlo. El
+    preset cuenta con las bandas, porque ponerlo las deja a 0 dB."""
+    return card.get(name) == value and (
+        name != EQ_PRESET or all(card.get(b, EQ_ZERO) == EQ_ZERO for b in EQ_BANDS))
+
+
+def apply(card, name, everything=False):
+    """Pone un perfil. Devuelve los controles que no se han podido poner.
+
+    Solo escribe lo que cambia: el driver vuelve a mandar cada valor al chip
+    aunque sea el mismo, y tantas órdenes seguidas cortan la música un momento
+    y le llenan la cola (Registro, Entrada 110). Se escribe todo con
+    `everything` o si ese perfil ya estaba puesto: volver a pulsarlo sirve
+    para mandárselo entero al chip."""
     data = load(name)
+    everything = everything or current(card) == (name, False)
+    failed = []
     # Los perfiles guardados antes de la 0.8.10 pueden llevar «Enable InFX»: se ignora.
-    failed = [n for n, v in data.get("controls", {}).items()
-              if v is not None and n not in NOT_IN_PROFILES and _fits(card, n, v) and not card.set(n, v)]
+    for n, v in data.get("controls", {}).items():
+        if v is None or n in NOT_IN_PROFILES or not _fits(card, n, v):
+            continue
+        if not everything and _already(card, n, v):
+            continue
+        if not card.set(n, v):
+            failed.append(n)
     card.refresh_mic_boost()   # al cambiar de perfil el micro perdía volumen (Entrada 86)
     return failed
 

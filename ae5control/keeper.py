@@ -108,7 +108,7 @@ def load_startup(card, cfg, pending=None):
     if what.startswith("profile:"):
         name = what[len("profile:"):]
         try:
-            failed = profiles.apply(card, name)
+            failed = profiles.apply(card, name, everything=True)
         except (OSError, ValueError):
             return _("no se encuentra el perfil «{name}»").format(name=name)
         # Los efectos de voz no van en los perfiles: se reponen como se dejaron.

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """La tarjeta AE-5: abre sus controles y resume su estado."""
 
+import time
+
 from . import alsa, infx, system, pipewire
 from .i18n import _
 
@@ -98,12 +100,30 @@ class Card:
                 for band in EQ_BANDS:
                     if self.has(band):
                         self.mixer.set(band, EQ_ZERO)
+                return self._set_preset(value)
             self.mixer.set(name, value)
             if name == INPUT_SOURCE:
                 self.refresh_mic_boost()
             return True
         except alsa.AlsaError:
             return False
+
+    PRESET_TRIES = 4
+
+    def _set_preset(self, value):
+        """Pone un preset del ecualizador y comprueba que ha entrado.
+
+        Son once órdenes seguidas al chip. Si tiene la cola llena, el driver
+        se para a medias, no apunta el preset y aun así responde que todo ha
+        ido bien (ca0132.c, ca0132_alt_eq_preset_put y dspio_write): solo se
+        sabe leyéndolo después (Registro, Entrada 110)."""
+        for i in range(self.PRESET_TRIES):
+            if i:
+                time.sleep(0.05 * i)
+            self.mixer.set(EQ_PRESET, value)
+            if self.mixer.get(EQ_PRESET) == value:
+                return True
+        return False
 
     def refresh_mic_boost(self):
         """Vuelve a mandar al chip la ganancia del micrófono.
