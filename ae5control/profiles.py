@@ -107,18 +107,20 @@ def apply(card, name, everything=False):
     """Pone un perfil. Devuelve los controles que no se han podido poner.
 
     Solo escribe lo que cambia: el driver vuelve a mandar cada valor al chip
-    aunque sea el mismo, y tantas órdenes seguidas cortan la música un momento
-    y le llenan la cola (Registro, Entrada 110). Se escribe todo con
-    `everything` o si ese perfil ya estaba puesto: volver a pulsarlo sirve
-    para mandárselo entero al chip."""
+    aunque sea el mismo, y tantas órdenes seguidas le llenan la cola (Registro,
+    Entrada 110). Si ese perfil ya estaba puesto, manda otra vez los efectos y
+    el ecualizador, por si el chip perdió alguno; el interruptor general no,
+    porque corta el sonido unos 40 ms (medido, Entrada 111). Con `everything`,
+    todo."""
     data = load(name)
-    everything = everything or current(card) == (name, False)
+    again = current(card) == (name, False)
     failed = []
     # Los perfiles guardados antes de la 0.8.10 pueden llevar «Enable InFX»: se ignora.
     for n, v in data.get("controls", {}).items():
         if v is None or n in NOT_IN_PROFILES or not _fits(card, n, v):
             continue
-        if not everything and _already(card, n, v):
+        resend = everything or (again and n.startswith(("FX: ", "EQ Band")))
+        if not resend and _already(card, n, v):
             continue
         if not card.set(n, v):
             failed.append(n)

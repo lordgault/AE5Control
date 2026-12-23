@@ -59,10 +59,12 @@ class Marca(unittest.TestCase):
         names = {n for n, _v in written} - set(C.EQ_BANDS)     # el driver no manda una banda que ya vale eso
         self.assertEqual(names, {C.EQ_PRESET, C.MIC_BOOST})
 
-    def test_volver_a_pulsarlo_lo_manda_entero(self):
+    def test_volver_a_pulsarlo_reenvia_los_efectos_sin_cortar(self):
         written = self.spy()
         self.put("Rock")
-        self.assertIn(profiles.OUTFX, {n for n, _v in written})
+        names = {n for n, _v in written}
+        self.assertLessEqual({C.EQ_ON, C.EQ_PRESET, "FX: Surround Playback Switch"}, names)
+        self.assertNotIn(profiles.OUTFX, names)
 
     def test_al_iniciar_se_manda_entero(self):
         written = self.spy()
