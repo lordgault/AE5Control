@@ -13,6 +13,9 @@ SOUND_FILTER = "AE-5: Sound Filter"
 MIC_BOOST = "Mic Boost Capture Switch"
 INPUT_SOURCE = "Input Source"
 WHAT_U_HEAR = "What U Hear Capture Switch"
+EQ_PRESET = "FX: Equalizer Preset Switch"
+EQ_BANDS = tuple(f"EQ Band{i} Playback Volume" for i in range(10))
+EQ_ZERO = 24     # valor del driver para 0 dB
 HP_JACK = "Headphone Jack"
 AE5_CONTROLS = (HP_GAIN, SOUND_FILTER)
 
@@ -65,6 +68,14 @@ class Card:
                 return True
             if name == infx.NAME:
                 return infx.set_safely(self, value)
+            if name == EQ_PRESET:
+                # Un preset cambia las bandas en el chip sin que el driver lo
+                # apunte, y el driver no escribe una banda si recuerda el mismo
+                # valor (ca0132.c, equalizer_ctl_put). Se dejan antes a 0 dB:
+                # así, lo que se escriba después en una banda llega al chip.
+                for band in EQ_BANDS:
+                    if self.has(band):
+                        self.mixer.set(band, EQ_ZERO)
             self.mixer.set(name, value)
             if name == INPUT_SOURCE:
                 self.refresh_mic_boost()

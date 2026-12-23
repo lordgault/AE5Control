@@ -9,6 +9,7 @@ import json
 import re
 
 from . import alsa, config
+from .card import EQ_BANDS, EQ_PRESET, EQ_ZERO
 from .i18n import _
 
 # Controles que entran en un perfil (si la tarjeta los tiene).
@@ -144,6 +145,65 @@ def ensure_default(card):
             ctrls[n] = "Flat"
     (folder() / "Plano.json").write_text(json.dumps(
         {"name": "Plano", "version": 1, "controls": ctrls}, indent=2, ensure_ascii=False))
+
+
+# ----- perfiles predeterminados (versión 0.8.25) -----
+# Música: las curvas de fábrica del driver, que según ca0132.c salen del programa
+# de Windows de la Sound Blaster Z. Lo demás: niveles de fábrica de los efectos en
+# ca0132.c (la combinación es propia) y, en «Disparos», la curva para unos Razer
+# Nari de https://windowsreport.com/equalizer-settings-gaming/ (23-12-2026).
+
+FACTORY_LEVELS = {"Surround": 67, "Crystalizer": 65, "Dialog Plus": 50, "Smart Volume": 74, "X-Bass": 50}
+
+
+def _fx(*on, preset=None, bands=None, extra=None):
+    """Controles de un perfil: encendidos los efectos de `on`, apagado el resto."""
+    ctrls = {"Enable OutFX Playback Switch": True}
+    for fx in ("Surround", "Crystalizer", "Dialog Plus", "Smart Volume", "X-Bass"):
+        ctrls[f"FX: {fx} Playback Switch"] = fx in on
+        if fx in on:
+            ctrls[f"FX: {fx} Playback Volume"] = FACTORY_LEVELS[fx]
+    ctrls.update(extra or {})
+    ctrls["FX: Equalizer Playback Switch"] = bool(preset or bands)
+    ctrls[EQ_PRESET] = preset or "Flat"
+    ctrls.update({n: EQ_ZERO + db for n, db in zip(EQ_BANDS, bands or [])})
+    return ctrls
+
+
+def factory_profiles():
+    """{identificador: (nombre, controles)} de los perfiles predeterminados."""
+    return {
+        "rock": (_("Rock"), _fx(preset="Rock")),
+        "pop": (_("Pop"), _fx(preset="Pop")),
+        "jazz": (_("Jazz"), _fx(preset="Jazz")),
+        "classical": (_("Clásica"), _fx(preset="Classical")),
+        "dance": (_("Electrónica"), _fx(preset="Dance")),
+        "vocal": (_("Voz"), _fx(preset="Vocal")),
+        "games": (_("Juegos"), _fx("Surround", "Crystalizer", "X-Bass")),
+        "shooters": (_("Disparos"), _fx("Surround", "Crystalizer", bands=[2, 1, 0, 0, 2, 2, 3, 3, 4, 4])),
+        "movies": (_("Cine"), _fx("Surround", "Dialog Plus", "X-Bass")),
+        "night": (_("Noche"), _fx("Smart Volume", "Dialog Plus", extra={"FX: Smart Volume Setting": "Night"})),
+    }
+
+
+def ensure_factory(card):
+    """Añade los perfiles predeterminados que falten, una sola vez cada uno: si
+    el usuario borra uno no vuelve, y si ya tiene otro con ese nombre no se toca."""
+    if not card.ok:
+        return
+    cfg = config.load()
+    done = list(cfg["factory_profiles"])
+    new = {k: v for k, v in factory_profiles().items() if k not in done}
+    if not new:
+        return
+    taken = {n.casefold() for n in list_profiles()}
+    for name, ctrls in new.values():
+        if name.casefold() not in taken and not exists(name):
+            _file(name).write_text(json.dumps(
+                {"name": name, "version": 1, "controls": {n: v for n, v in ctrls.items() if card.has(n)}},
+                indent=2, ensure_ascii=False))
+    cfg["factory_profiles"] = done + list(new)
+    config.save(cfg)
 
 
 # ----- perfiles de los efectos por software (otras tarjetas) -----

@@ -51,6 +51,7 @@ class App(Adw.Application):
         self.card = C.Card()
         self.status = C.Status(self.card)
         profiles.ensure_default(self.card)
+        profiles.ensure_factory(self.card)
         self._build()
         self.refresh_all()
         from .. import keeper, fixes

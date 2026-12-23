@@ -174,6 +174,7 @@ class Keeper:
                 return True
             self.first = True
             profiles.ensure_default(self.card)
+            profiles.ensure_factory(self.card)
         cfg = config.load()
         try:
             if self.first:

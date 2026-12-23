@@ -472,7 +472,7 @@ class Ecualizador(Page):
             bands.append(col)
             self.bands.append((name, sc, val))
             sc.connect("value-changed", self._band_changed, name, val)
-        g2 = self.add(Adw.PreferencesGroup(description=_("Frecuencias de las bandas: las habituales, sin comprobar (el driver no las indica).")))
+        g2 = self.add(Adw.PreferencesGroup(description=_("Con un preset, las bandas en 0 siguen su curva; si mueves una, esa pasa a tu valor. Al elegir otro preset, todas vuelven a 0.") + "\n" + _("Frecuencias de las bandas: las habituales, sin comprobar (el driver no las indica).")))
         g2.add(bands)
         self._upd = False
 
@@ -487,9 +487,9 @@ class Ecualizador(Page):
             self.card.set(name, int(sc.get_value()))
 
     def _flat(self, *_a):
-        for name, sc, _v in self.bands:
-            if self.card.has(name):
-                sc.set_value(24)
+        if not self.card.set(C.EQ_PRESET, "Flat"):   # quita la curva del preset y pone las bandas a 0
+            self.app.toast(_("La tarjeta no ha aceptado el cambio."))
+        self.refresh()
 
     def _refresh_bands(self):
         self._upd = True
