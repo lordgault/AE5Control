@@ -57,6 +57,28 @@ class Temas(ConCarpeta):
         self.assertEqual(list(self.themes()["user"]), [names["rock"]])
 
 
+    def test_actualiza_las_curvas_del_deb_de_prueba(self):
+        profiles.ensure_factory(self.card)
+        for name, preset in (("Rock", "Rock"), ("Pop", "Pop")):     # como los dejó la 0.8.25 de prueba
+            p = profiles._file(name)
+            data = json.loads(p.read_text())
+            data["controls"] = profiles._fx(preset=preset)
+            if name == "Pop":
+                data["controls"][C.EQ_ON] = False                   # cambiado por el usuario: no se toca
+            p.write_text(json.dumps(data))
+        profiles.ensure_factory(self.card)
+        self.assertEqual(profiles.load("Rock")["controls"][C.EQ_PRESET], "Flat")
+        self.assertEqual(profiles.load("Rock")["controls"][C.EQ_BANDS[9]], C.EQ_ZERO + 6)
+        self.assertEqual(profiles.load("Pop")["controls"][C.EQ_PRESET], "Pop")
+
+    def test_las_curvas_de_musica(self):
+        curves = {fid: profiles._strong(p) for fid, p in profiles.MUSIC.items()}
+        self.assertEqual(curves["classical"], [-4, 6, 6, 2, -4, -4, -4, -4, 2, 2])
+        for c in curves.values():
+            self.assertLessEqual(max(c), profiles.MAX_BOOST)
+            self.assertLess(abs(sum(c)) / 10, 1)      # volumen parecido
+
+
 class PerfilPuesto(ConCarpeta):
     """La marca seguía en Rock al mover una banda (Patrick, 23-12-2026)."""
 
@@ -76,9 +98,10 @@ class PerfilPuesto(ConCarpeta):
             self.assertEqual(profiles.current(self.card), (name, False))
 
     def test_mover_una_banda_y_volver(self):
-        self.card.set_eq_band(3, 7)
+        old = self.card.eq_curve()[3]
+        self.card.set_eq_band(3, 9)
         self.assertEqual(profiles.current(self.card), ("Rock", True))
-        self.card.set(C.EQ_PRESET, "Rock")
+        self.card.set_eq_band(3, old)
         self.assertEqual(profiles.current(self.card), ("Rock", False))
 
     def test_poner_a_cero_es_plano(self):

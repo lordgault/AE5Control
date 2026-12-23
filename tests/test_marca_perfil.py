@@ -21,6 +21,11 @@ class Marca(unittest.TestCase):
         self.addCleanup(p.stop)
         self.card = C.Card()
         profiles.ensure_factory(self.card)
+        # Los del usuario sí pueden llevar un preset del driver.
+        for name, preset in (("Mío pop", "Pop"), ("Mío jazz", "Jazz")):
+            self.card.set(C.EQ_PRESET, preset)
+            self.card.set(C.EQ_ON, True)
+            profiles.save(self.card, name)
         self.put("Rock")
 
     def put(self, name):
@@ -46,18 +51,20 @@ class Marca(unittest.TestCase):
 
     def test_se_repite_si_no_entra(self):
         self.spy(lost=2)
-        self.assertEqual(self.put("Pop"), [])
-        self.assertEqual(profiles.current(self.card), ("Pop", False))
+        self.assertEqual(self.put("Mío pop"), [])
+        self.assertEqual(profiles.current(self.card), ("Mío pop", False))
 
     def test_si_nunca_entra_se_dice(self):
         self.spy(lost=99)
-        self.assertEqual(self.put("Pop"), [C.EQ_PRESET])
+        self.assertEqual(self.put("Mío pop"), [C.EQ_PRESET])
 
     def test_solo_se_escribe_lo_que_cambia(self):
         written = self.spy()
         self.put("Pop")
-        names = {n for n, _v in written} - set(C.EQ_BANDS)     # el driver no manda una banda que ya vale eso
-        self.assertEqual(names, {C.EQ_PRESET, C.MIC_BOOST})
+        self.assertLessEqual({n for n, _v in written}, {*C.EQ_BANDS, C.MIC_BOOST})
+        # Cada banda, una vez como mucho: sin pasar por 0 dB.
+        bands = [n for n, _v in written if n in C.EQ_BANDS]
+        self.assertEqual(len(bands), len(set(bands)))
 
     def test_volver_a_pulsarlo_reenvia_los_efectos_sin_cortar(self):
         written = self.spy()

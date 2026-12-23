@@ -9,7 +9,7 @@ import json
 import re
 
 from . import alsa, config
-from .card import EQ_BANDS, EQ_ON, EQ_PRESET, EQ_ZERO, eq_curve
+from .card import EQ_BANDS, EQ_ON, EQ_PRESET, EQ_PRESETS, EQ_ZERO, eq_curve
 from .i18n import _
 
 # Controles que entran en un perfil (si la tarjeta los tiene).
@@ -116,10 +116,16 @@ def apply(card, name, everything=False):
     again = current(card) == (name, False)
     failed = []
     # Los perfiles guardados antes de la 0.8.10 pueden llevar «Enable InFX»: se ignora.
-    for n, v in data.get("controls", {}).items():
+    ctrls = data.get("controls", {})
+    for n, v in ctrls.items():
         if v is None or n in NOT_IN_PROFILES or not _fits(card, n, v):
             continue
         resend = everything or (again and n.startswith(("FX: ", "EQ Band")))
+        if not resend and n == EQ_PRESET and card.get(n) == v == "Flat":
+            # Sin preset por medio basta con las bandas: las que el perfil no lleva, a 0 dB.
+            failed += [b for b in EQ_BANDS if card.get(b, EQ_ZERO) != EQ_ZERO and b not in ctrls
+                       and not card.set(b, EQ_ZERO)]
+            continue
         if not resend and _already(card, n, v):
             continue
         if not card.set(n, v):
@@ -234,7 +240,7 @@ def ensure_default(card):
 
 # ----- perfiles predeterminados (versión 0.8.25) -----
 # Música: las curvas de fábrica del driver, que según ca0132.c salen del programa
-# de Windows de la Sound Blaster Z. Lo demás: niveles de fábrica de los efectos en
+# de Windows de la Sound Blaster Z, más marcadas (_strong). Lo demás: niveles de fábrica de los efectos en
 # ca0132.c (la combinación es propia) y, en «Disparos», la curva para unos Razer
 # Nari de https://windowsreport.com/equalizer-settings-gaming/ (23-12-2026).
 
@@ -255,15 +261,30 @@ def _fx(*on, preset=None, bands=None, extra=None):
     return ctrls
 
 
+MUSIC = {"rock": "Rock", "pop": "Pop", "jazz": "Jazz", "classical": "Classical", "dance": "Dance", "vocal": "Vocal"}
+MAX_BOOST = 6     # dB; lo más que sube una banda en los presets del driver
+
+
+def _strong(preset):
+    """La curva de un preset con el doble de contraste, en dB enteros.
+
+    Con las originales, los perfiles de música sonaban casi igual entre sí
+    (Registro, Entradas 111 y 113). Se centra en 0 dB para que todos suenen a
+    un volumen parecido, y ninguna banda sube más de MAX_BOOST."""
+    curve = [2 * db for db in EQ_PRESETS[preset]]
+    middle = sum(curve) / len(curve)
+    return [min(MAX_BOOST, round(db - middle)) for db in curve]
+
+
 def factory_profiles():
     """{identificador: (nombre, controles)} de los perfiles predeterminados."""
     return {
-        "rock": (_("Rock"), _fx(preset="Rock")),
-        "pop": (_("Pop"), _fx(preset="Pop")),
-        "jazz": (_("Jazz"), _fx(preset="Jazz")),
-        "classical": (_("Clásica"), _fx(preset="Classical")),
-        "dance": (_("Electrónica"), _fx(preset="Dance")),
-        "vocal": (_("Voz"), _fx(preset="Vocal")),
+        "rock": (_("Rock"), _fx(bands=_strong(MUSIC["rock"]))),
+        "pop": (_("Pop"), _fx(bands=_strong(MUSIC["pop"]))),
+        "jazz": (_("Jazz"), _fx(bands=_strong(MUSIC["jazz"]))),
+        "classical": (_("Clásica"), _fx(bands=_strong(MUSIC["classical"]))),
+        "dance": (_("Electrónica"), _fx(bands=_strong(MUSIC["dance"]))),
+        "vocal": (_("Voz"), _fx(bands=_strong(MUSIC["vocal"]))),
         "games": (_("Juegos"), _fx("Surround", "Crystalizer", "X-Bass")),
         "shooters": (_("Disparos"), _fx("Surround", "Crystalizer", bands=[2, 1, 0, 0, 2, 2, 3, 3, 4, 4])),
         "movies": (_("Cine"), _fx("Surround", "Dialog Plus", "X-Bass")),
@@ -325,10 +346,12 @@ def _write_factory(card, fid, name, ctrls):
         indent=2, ensure_ascii=False))
 
 
-def _tag_old(card, done):
-    """Pone la marca «factory» a los predeterminados de la primera 0.8.25 de
-    prueba, que no la llevaban. Solo si siguen sin cambios: con ese nombre
-    podría haber uno del usuario."""
+def _update_old(card, done):
+    """Pone al día los predeterminados de las 0.8.25 de prueba: los primeros no
+    llevaban la marca «factory» y los de música tenían la curva original. Solo
+    si siguen sin cambios: con ese nombre podría haber uno del usuario."""
+    def here(ctrls):
+        return {n: v for n, v in ctrls.items() if card.has(n)}
     for fid, (name, ctrls) in factory_profiles().items():
         if fid not in done or not exists(name):
             continue
@@ -336,7 +359,8 @@ def _tag_old(card, done):
             data = load(name)
         except (OSError, ValueError):
             continue
-        if "factory" not in data and data.get("controls") == {n: v for n, v in ctrls.items() if card.has(n)}:
+        found = data.get("controls")
+        if (fid in MUSIC and found == here(_fx(preset=MUSIC[fid]))) or ("factory" not in data and found == here(ctrls)):
             _write_factory(card, fid, name, ctrls)
 
 
@@ -347,7 +371,7 @@ def ensure_factory(card):
         return
     cfg = config.load()
     done = list(cfg["factory_profiles"])
-    _tag_old(card, done)
+    _update_old(card, done)
     new = {k: v for k, v in factory_profiles().items() if k not in done}
     if not new:
         return
