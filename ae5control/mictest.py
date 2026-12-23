@@ -58,7 +58,7 @@ def _record_and_play(st, on_phase, seconds):
     os.close(fd)
     try:
         on_phase("record")
-        rec = system.host_cmd(["pw-record", "--target", st.source_name, "--rate", "48000",
+        rec = system.host_cmd(["pw-record", *pipewire.INTERNAL_ARGS, "--target", st.source_name, "--rate", "48000",
                                "--channels", "2", path])
         try:
             p = subprocess.Popen(rec, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -76,7 +76,7 @@ def _record_and_play(st, on_phase, seconds):
             on_phase("error:" + (err.decode(errors="replace").strip() or "empty recording"))
             return
         on_phase("play")
-        code, _out, err = system.run(["pw-play", "--target", st.sink_name, path], timeout=seconds + 10)
+        code, _out, err = system.run(["pw-play", *pipewire.INTERNAL_ARGS, "--target", st.sink_name, path], timeout=seconds + 10)
         on_phase("done" if code == 0 else "error:" + err.strip())
     finally:
         try:

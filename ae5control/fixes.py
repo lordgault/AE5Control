@@ -79,7 +79,7 @@ class FrontOn(Fix):
             "de la caja. Si está silenciada, la toma trasera no suena.")
 
     def needed(self):
-        return self.card.has(FRONT_SW) and not self.status.front_on
+        return self.card.has(FRONT_SW) and not self.status.front_on and not self.status.muted
 
     def apply(self):
         ok = self.card.set(FRONT_SW, True)

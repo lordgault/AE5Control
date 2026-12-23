@@ -27,6 +27,7 @@ class PwState:
         self.routes = []          # nombres de rutas activas de salida
         self.profile = ""
         self.default_sink = False
+        self.sink_muted = False
 
     @property
     def lineout_route(self):
@@ -73,6 +74,7 @@ def state(card_index):
         from . import spdif
         st.routes, st.default_sink = ["analog-output-lineout;output-speaker"], True
         st.profile = spdif.device(card_index)[2]
+        st.sink_muted = 61 in _sim_muted
         return st
     objs, st.error = dump()
     if st.error:
@@ -109,6 +111,7 @@ def state(card_index):
         mc = props.get("media.class", "")
         if mc == "Audio/Sink" and st.sink_id is None:
             st.sink_id, st.sink_name, st.sink_label = o.get("id"), props.get("node.name", ""), _label(props)
+            st.sink_muted = _node_volume(info)[1]
         elif mc == "Audio/Source" and st.source_id is None:
             st.source_id, st.source_name, st.source_label = o.get("id"), props.get("node.name", ""), _label(props)
     st.default_sink = bool(st.sink_name) and st.sink_name == default_sink_name
@@ -118,13 +121,24 @@ def state(card_index):
     return st
 
 
-_sim_vol = {"sink": 0.83, "source": 1.0}
+_sim_vol = {61: 0.83}       # las que no estén, al 100 %
+_sim_muted = set()
+
+
+def _node_volume(info):
+    """(volumen, silencio) de un nodo de pw-dump. wpctl enseña la raíz cúbica
+    del valor que guarda PipeWire: 0,125 es un 50 %."""
+    for p in (info.get("params") or {}).get("Props") or []:
+        if "mute" in p or "channelVolumes" in p:
+            raw = max(p.get("channelVolumes") or [p.get("volume", 1.0)])
+            return round(raw ** (1 / 3), 2), bool(p.get("mute"))
+    return None, False
 
 
 def get_volume(node_id):
     """Volumen (0.0-1.5) y silencio de un nodo, con wpctl."""
     if system.simulated():
-        return _sim_vol["sink" if node_id == 61 else "source"], False
+        return _sim_vol.get(node_id, 1.0), node_id in _sim_muted
     if node_id is None:
         return None, False
     code, out, _ = system.run(["wpctl", "get-volume", str(node_id)])
@@ -136,11 +150,21 @@ def get_volume(node_id):
 
 def set_volume(node_id, value):
     if system.simulated():
-        _sim_vol["sink" if node_id == 61 else "source"] = value
+        _sim_vol[node_id] = value
         return True
     if node_id is None:
         return False
     code, _, _ = system.run(["wpctl", "set-volume", str(node_id), f"{max(0.0, min(1.0, value)):.2f}"])
+    return code == 0
+
+
+def set_mute(node_id, muted):
+    if system.simulated():
+        (_sim_muted.add if muted else _sim_muted.discard)(node_id)
+        return True
+    if node_id is None:
+        return False
+    code, _, _ = system.run(["wpctl", "set-mute", str(node_id), "1" if muted else "0"])
     return code == 0
 
 
@@ -189,6 +213,9 @@ def _label(props):
 
 
 class Node:
+    volume, muted = None, False
+    detail = ""       # qué suena, en un programa; el perfil, en una tarjeta (solo en mixer)
+
     def __init__(self, nid, name, description, card=None):
         self.id = nid
         self.name = name
@@ -213,12 +240,14 @@ _SIM_NODES = {
 _sim_default = {"Audio/Sink": 61, "Audio/Source": 62}
 
 
-def nodes(media_class):
-    """Salidas ("Audio/Sink") o entradas ("Audio/Source") de PipeWire.
+def nodes(media_class, objs=None):
+    """Salidas ("Audio/Sink") o entradas ("Audio/Source") de PipeWire. `objs`
+    es lo que dio dump(), si ya se tiene.
     Devuelve (lista de Node, id del predeterminado o None)."""
     if system.simulated():
         return list(_SIM_NODES[media_class]), _sim_default[media_class]
-    objs, _err = dump()
+    if objs is None:
+        objs, _err = dump()
     key = "default.audio.sink" if media_class == "Audio/Sink" else "default.audio.source"
     default_name = ""
     dev_card = {}
@@ -250,6 +279,66 @@ def nodes(media_class):
         if n.name == default_name:
             default_id = n.id
     return result, default_id
+
+
+# Los sonidos del propio programa (silencio de infx.py, prueba del micro) llevan
+# esta marca para que el Mezclador no los enseñe como si fueran un programa.
+INTERNAL = "ae5control.internal"
+INTERNAL_ARGS = ["-P", "{ %s = true }" % INTERNAL]
+
+_SIM_STREAMS = [("Firefox", "YouTube"), ("VLC media player", "Película.mkv"), ("Steam", "Juego")]
+
+
+def _app_node(o, info, props):
+    n = Node(o.get("id"), props.get("node.name", ""),
+             props.get("application.name") or props.get("node.description") or props.get("node.name", "?"))
+    n.detail = props.get("media.name", "")
+    if n.detail == n.description:
+        n.detail = ""
+    n.volume, n.muted = _node_volume(info)
+    return n
+
+
+def mixer():
+    """Todo lo del Mezclador con una sola lectura: (programas, salidas,
+    entradas, id de la salida predeterminada, id de la entrada predeterminada)."""
+    from . import softfx
+    if system.simulated():
+        apps = []
+        for i, (name, detail) in enumerate(_SIM_STREAMS):
+            n = Node(100 + i, name, name)
+            n.detail = detail
+            apps.append(n)
+        outs, ins = list(_SIM_NODES["Audio/Sink"]), list(_SIM_NODES["Audio/Source"])
+        for n in outs + ins:
+            n.detail = next((d for d in ("Estéreo analógico", "Mono") if n.description.endswith(d)), "")
+        for n in apps + outs + ins:
+            n.volume, n.muted = _sim_vol.get(n.id, 1.0), n.id in _sim_muted
+        return apps, outs, ins, _sim_default["Audio/Sink"], _sim_default["Audio/Source"]
+    objs, _err = dump()
+    outs, d_out = nodes("Audio/Sink", objs)
+    ins, d_in = nodes("Audio/Source", objs)
+    by_id = {n.id: n for n in outs + ins}
+    apps = []
+    for o in objs:
+        if o.get("type") != "PipeWire:Interface:Node":
+            continue
+        info = o.get("info") or {}
+        props = info.get("props") or {}
+        if o.get("id") in by_id:
+            n = by_id[o.get("id")]
+            n.volume, n.muted = _node_volume(info)
+            n.detail = props.get("device.profile.description", "")
+        elif props.get("node.name") == softfx.NODE_NAME:
+            # Con los efectos por software, las teclas de volumen mueven esta salida.
+            n = Node(o.get("id"), softfx.NODE_NAME, _("Efectos por software"))
+            n.volume, n.muted = _node_volume(info)
+            outs.append(n)
+        elif props.get("media.class") == "Stream/Output/Audio" and not props.get(INTERNAL) \
+                and props.get("node.name") != softfx.NODE_NAME + "_out":
+            apps.append(_app_node(o, info, props))
+    apps.sort(key=lambda n: (n.description.casefold(), n.id))
+    return apps, outs, ins, d_out, d_in
 
 
 def set_default_node(media_class, node_id):

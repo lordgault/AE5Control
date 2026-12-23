@@ -3,7 +3,7 @@
 
 Los textos del código están en español; las traducciones son catálogos
 gettext en ae5control/locale/<idioma>/LC_MESSAGES/ae5-control.mo
-(fuentes en po/). El idioma se elige en Perfiles → Programa («Automático»
+(fuentes en po/). El idioma se elige en Ajustes («Automático»
 sigue al sistema) y se aplica al volver a abrir el programa.
 """
 

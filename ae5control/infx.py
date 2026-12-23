@@ -50,7 +50,7 @@ def _start_silence(card_index):
     st = pipewire.state(card_index)
     if not st.ok or not st.sink_name:
         return None
-    args = system.host_cmd(["pw-cat", "--playback", "--target", st.sink_name, "--rate", "48000",
+    args = system.host_cmd(["pw-cat", *pipewire.INTERNAL_ARGS, "--playback", "--target", st.sink_name, "--rate", "48000",
                             "--channels", "2", "--format", "s16", "--raw", "-"])
     try:
         with open("/dev/zero", "rb") as zero:

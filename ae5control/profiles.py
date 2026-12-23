@@ -72,6 +72,13 @@ def capture(card):
 def save(card, name):
     ctrls = {n: v for n, v in capture(card).items() if n not in NOT_IN_PROFILES}
     data = {"name": name, "version": 1, "controls": ctrls}
+    if exists(name):         # un predeterminado cambiado por el usuario sigue en su tema
+        try:
+            fid = load(name).get("factory")
+        except (OSError, ValueError):
+            fid = None
+        if fid:
+            data["factory"] = fid
     _file(name).write_text(json.dumps(data, indent=2, ensure_ascii=False))
 
 
@@ -127,6 +134,7 @@ def import_file(src):
         name = f"{base} {n}"
         n += 1
     data["name"] = name
+    data.pop("factory", None)     # lo importado va con los del usuario
     _file(name).write_text(json.dumps(data, indent=2, ensure_ascii=False))
     return name
 
@@ -186,6 +194,75 @@ def factory_profiles():
     }
 
 
+# Temas de la página Perfiles y los predeterminados de cada uno, en su orden.
+THEMES = (("games", ("games", "shooters")),
+          ("music", ("rock", "pop", "jazz", "classical", "dance", "vocal")),
+          ("movies", ("movies", "night")))
+
+
+def theme_titles():
+    return {"games": _("Videojuegos"), "music": _("Música"), "movies": _("Cine y noche"),
+            "user": _("Perfiles de usuario")}
+
+
+def factory_notes():
+    return {
+        "rock": _("Más agudos"), "pop": _("Agudos muy marcados"), "jazz": _("Más medios y agudos"),
+        "classical": _("Más graves y algo de agudos"), "dance": _("Más graves y agudos"),
+        "vocal": _("Más medios, menos graves"), "games": _("Envolvente, detalle y graves"),
+        "shooters": _("Realza los pasos, sin refuerzo de graves"), "movies": _("Envolvente, diálogos y graves"),
+        "night": _("Volumen igualado y diálogos claros"),
+    }
+
+
+def by_theme():
+    """Los perfiles por temas: [(tema, título, [(nombre, descripción)])]. Los
+    del usuario van al final, aunque no haya ninguno; los demás temas, solo si
+    les queda algún perfil."""
+    factory, notes, titles = factory_profiles(), factory_notes(), theme_titles()
+    known = {fid for _theme, ids in THEMES for fid in ids}
+    found, user = {}, []
+    for name in list_profiles():
+        try:
+            data = load(name)
+        except (OSError, ValueError):
+            continue
+        fid = data.get("factory")
+        if fid not in known:
+            user.append((name, ""))
+            continue
+        # Si el usuario lo ha cambiado, la descripción ya no vale.
+        same = data.get("controls", {}).items() <= factory[fid][1].items()
+        found.setdefault(fid, []).append((name, notes[fid] if same else ""))
+    out = []
+    for theme, ids in THEMES:
+        items = [e for fid in ids for e in found.get(fid, [])]
+        if items:
+            out.append((theme, titles[theme], items))
+    return out + [("user", titles["user"], user)]
+
+
+def _write_factory(card, fid, name, ctrls):
+    _file(name).write_text(json.dumps(
+        {"name": name, "version": 1, "factory": fid, "controls": {n: v for n, v in ctrls.items() if card.has(n)}},
+        indent=2, ensure_ascii=False))
+
+
+def _tag_old(card, done):
+    """Pone la marca «factory» a los predeterminados de la primera 0.8.25 de
+    prueba, que no la llevaban. Solo si siguen sin cambios: con ese nombre
+    podría haber uno del usuario."""
+    for fid, (name, ctrls) in factory_profiles().items():
+        if fid not in done or not exists(name):
+            continue
+        try:
+            data = load(name)
+        except (OSError, ValueError):
+            continue
+        if "factory" not in data and data.get("controls") == {n: v for n, v in ctrls.items() if card.has(n)}:
+            _write_factory(card, fid, name, ctrls)
+
+
 def ensure_factory(card):
     """Añade los perfiles predeterminados que falten, una sola vez cada uno: si
     el usuario borra uno no vuelve, y si ya tiene otro con ese nombre no se toca."""
@@ -193,15 +270,14 @@ def ensure_factory(card):
         return
     cfg = config.load()
     done = list(cfg["factory_profiles"])
+    _tag_old(card, done)
     new = {k: v for k, v in factory_profiles().items() if k not in done}
     if not new:
         return
     taken = {n.casefold() for n in list_profiles()}
-    for name, ctrls in new.values():
+    for fid, (name, ctrls) in new.items():
         if name.casefold() not in taken and not exists(name):
-            _file(name).write_text(json.dumps(
-                {"name": name, "version": 1, "controls": {n: v for n, v in ctrls.items() if card.has(n)}},
-                indent=2, ensure_ascii=False))
+            _write_factory(card, fid, name, ctrls)
     cfg["factory_profiles"] = done + list(new)
     config.save(cfg)
 

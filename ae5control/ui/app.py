@@ -10,16 +10,17 @@ from gi.repository import Adw, Gtk, Gdk, Gio, GLib, Pango  # noqa: E402
 
 from .. import __version__, card as C, config, profiles, system  # noqa: E402
 from .pages import (Inicio, Salidas, Efectos, Ecualizador, EfectosSoftware, Microfono, Perfiles,  # noqa: E402
-                    Diagnostico, Controles)
+                    Diagnostico, Controles, Ajustes)
+from .mixer import Mezclador  # noqa: E402
 from .wizard import Asistente  # noqa: E402
 from ..i18n import _  # noqa: E402
 
 NAV = [
     (_("AUDIO"), None),
-    ("inicio", Inicio), ("salidas", Salidas), ("efectos", Efectos), ("eq", Ecualizador), ("softfx", EfectosSoftware),
+    ("inicio", Inicio), ("mezclador", Mezclador), ("salidas", Salidas), ("efectos", Efectos), ("eq", Ecualizador), ("softfx", EfectosSoftware),
     ("mic", Microfono), ("perfiles", Perfiles), ("controles", Controles),
     (_("SISTEMA"), None),
-    ("diag", Diagnostico), ("asistente", Asistente),
+    ("diag", Diagnostico), ("asistente", Asistente), ("ajustes", Ajustes),
 ]
 
 
@@ -40,6 +41,8 @@ class App(Adw.Application):
             css2.load_from_path(str(Path(__file__).with_name("style-vars.css")))
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css2,
                                                       Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(
+            str(Path(__file__).with_name("icons")))
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", self._about)
         self.add_action(about)
@@ -231,9 +234,12 @@ class App(Adw.Application):
         self.dev_pop.set_child(box)
 
     def _device_chosen(self, btn, mc, node):
+        if btn.get_active():
+            self.choose_device(mc, node)
+
+    def choose_device(self, mc, node):
+        """Hace de una tarjeta la salida o la entrada de Ubuntu."""
         from .. import pipewire
-        if not btn.get_active():
-            return
         if mc == "Audio/Sink":
             from .. import softfx
             ok, _err = softfx.route_to(node, self.card.index if self.card.ok else None)

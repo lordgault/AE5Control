@@ -2,12 +2,13 @@
 """Las páginas del programa."""
 
 import threading
-import time
 
-from gi.repository import Adw, Gtk, GLib
+from gi.repository import Adw, Gtk, GLib, Pango
 
 from .. import card as C, config, pipewire, profiles, fixes, system, i18n, spdif
 from ..i18n import _
+from .curve import GUTTER, Curve, db_text
+from .live import Live, Volume
 from .widgets import SwitchRow, ComboRow, ScaleRow, group, combo_row, delete_button, plain_row
 
 GAIN_LABELS = {"Low (16-31 Ohms)": _("Baja (16-31 Ω)"), "Medium (32-149 Ohms)": _("Media (32-149 Ω)"),
@@ -37,6 +38,16 @@ def raw(v, ci):
 def as_list(texts):
     """Un texto tal cual; varios, uno por línea con un punto delante."""
     return texts[0] if len(texts) == 1 else "\n".join("• " + t for t in texts)
+
+
+def clear(box):
+    """Vacía un Gtk.Box."""
+    while (child := box.get_first_child()) is not None:
+        box.remove(child)
+
+
+def pill_flow():
+    return Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, column_spacing=8, row_spacing=8)
 
 
 PAGE_WIDTH = 1000     # ancho máximo del contenido, en píxeles
@@ -102,7 +113,7 @@ class Page:
             b.refresh()
 
 
-class Inicio(Page):
+class Inicio(Live, Page):
     icon = "go-home-symbolic"
     title = _("Inicio")
     subtitle = _("Estado de la tarjeta, volumen y perfiles rápidos.")
@@ -139,92 +150,37 @@ class Inicio(Page):
 
         vol = self.add(group(_("Volumen"), _("Volumen de PipeWire de la AE-5.")))
         self.out_row = Adw.ActionRow(use_markup=False, title=_("Salida"))
-        self.out_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
-        self.out_scale.set_draw_value(False)
-        self.out_scale.set_size_request(300, -1)
-        self.out_val = Gtk.Label(css_classes=["value-label"], width_chars=6, xalign=1)
-        self.out_row.add_suffix(self.out_scale)
-        self.out_row.add_suffix(self.out_val)
         self.in_row = Adw.ActionRow(use_markup=False, title=_("Entrada"))
-        self.in_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
-        self.in_scale.set_draw_value(False)
-        self.in_scale.set_size_request(300, -1)
-        self.in_val = Gtk.Label(css_classes=["value-label"], width_chars=6, xalign=1)
-        self.in_row.add_suffix(self.in_scale)
-        self.in_row.add_suffix(self.in_val)
+        self.out_vol, self.in_vol = Volume(), Volume()
+        self.out_vol.add_to(self.out_row)
+        self.in_vol.add_to(self.in_row)
         vol.add(self.out_row)
         vol.add(self.in_row)
-        self._vol_updating = False
-        self._vol_touched = 0.0      # cuándo movió el usuario una barra por última vez
-        self._vol_reading = False
-        self._vol_pending = {}
-        self._vol_timer = 0
-        GLib.timeout_add_seconds(1, self._vol_tick)
-        self.out_scale.connect("value-changed", self._vol_changed, "sink")
-        self.in_scale.connect("value-changed", self._vol_changed, "source")
+        self.start_live()
 
         self.prof_group = self.add(group(_("Perfiles rápidos para AE-5"), _("Cada perfil guarda efectos, ecualizador, entrada del micrófono y ajustes de auriculares. Los efectos de voz y la ganancia del micrófono no cambian.")))
         self.soft_groups = []
-        self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, column_spacing=8, row_spacing=8)
-        self.prof_group.add(self.flow)
+        self.prof_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.prof_group.add(self.prof_box)
 
-    def _vol_changed(self, scale, which):
-        v = int(scale.get_value())
-        (self.out_val if which == "sink" else self.in_val).set_label(f"{v} %")
-        if self._vol_updating:
-            return
-        self._vol_touched = time.monotonic()
-        # wpctl es un programa aparte: como mucho uno cada 60 ms mientras se arrastra.
-        self._vol_pending[which] = v
-        if not self._vol_timer:
-            self._vol_timer = GLib.timeout_add(60, self._vol_flush)
+    def live_busy(self):
+        return self.out_vol.busy() or self.in_vol.busy()
 
-    def _vol_flush(self):
-        self._vol_timer = 0
+    def live_read(self):
         pw = self.app.status.pw
-        for which, v in self._vol_pending.items():
-            pipewire.set_volume(pw.sink_id if which == "sink" else pw.source_id, v / 100)
-        self._vol_pending = {}
-        return False
+        return pw, [pipewire.get_volume(n) for n in (pw.sink_id, pw.source_id)]
 
-    # El volumen también se cambia desde fuera (la bandeja del sistema, las
-    # teclas): se relee cada segundo mientras se ve esta página. wpctl se
-    # ejecuta en un hilo para no frenar la ventana.
-    VOL_HOLD = 1.5     # segundos sin releer tras mover una barra
-
-    def _vol_busy(self):
-        return (time.monotonic() - self._vol_touched < self.VOL_HOLD
-                or any(s.get_state_flags() & Gtk.StateFlags.ACTIVE for s in (self.out_scale, self.in_scale)))
-
-    def _vol_tick(self):
-        win = self.app.win
-        if (self._vol_reading or not self.widget.get_mapped() or self._vol_busy()
-                or (hasattr(win, "is_suspended") and win.is_suspended())):
-            return True
-        self._vol_reading = True
-        pw, start = self.app.status.pw, time.monotonic()
-
-        def read():
-            vols = (None, None)
-            try:
-                vols = tuple(pipewire.get_volume(n)[0] for n in (pw.sink_id, pw.source_id))
-            finally:
-                GLib.idle_add(self._vol_show, pw, start, vols)
-
-        threading.Thread(target=read, daemon=True).start()
-        return True
-
-    def _vol_show(self, pw, start, vols):
-        self._vol_reading = False
-        # Si mientras tanto se ha movido una barra o ha cambiado la tarjeta, lo leído ya no vale.
-        if self._vol_touched >= start or self._vol_busy() or pw is not self.app.status.pw:
-            return False
-        self._vol_updating = True
-        for scale, v in zip((self.out_scale, self.in_scale), vols):
-            if v is not None:
-                scale.set_value(round(v * 100))
-        self._vol_updating = False
-        return False
+    def live_show(self, data, started):
+        pw, ((out, out_muted), (inp, in_muted)) = data
+        if pw is not self.app.status.pw:     # ha cambiado la tarjeta mientras se leía
+            return
+        if out is not None and out_muted != pw.sink_muted:
+            self.app.refresh_all()           # la han silenciado desde fuera: cambia el aviso de arriba
+            return
+        if out is not None:
+            self.out_vol.show(pw.sink_id, out, out_muted, started)
+        if inp is not None:
+            self.in_vol.show(pw.source_id, inp, in_muted, started)
 
     def refresh(self):
         st = self.app.status
@@ -238,6 +194,11 @@ class Inicio(Page):
             self.hero_icon.set_from_icon_name("dialog-error-symbolic")
             self.hero_title.set_label(_("Hay algo que impide que suene bien"))
             self.hero_text.set_label(as_list(errors))
+        elif st.muted:
+            self.hero.add_css_class("hero-warn")
+            self.hero_icon.set_from_icon_name("audio-volume-muted-symbolic")
+            self.hero_title.set_label(_("Silenciada"))
+            self.hero_text.set_label(as_list(warns))
         elif warns:
             self.hero.add_css_class("hero-warn")
             self.hero_icon.set_from_icon_name("dialog-warning-symbolic")
@@ -255,42 +216,42 @@ class Inicio(Page):
             d.set_label(detail)
             for c in ("good", "bad"):
                 v.remove_css_class(c)
-            v.add_css_class("good" if good else "bad")
+            if good is not None:
+                v.add_css_class("good" if good else "bad")
 
         tile(_("Modelo del driver"), st.ae5_model, "AE-5 ✓" if st.ae5_model else _("No es AE-5 ✗"),
              _("Controles «AE-5: …» presentes") if st.ae5_model else _("Subsistema {s}").format(s=st.subsystem or '?'))
         tile(_("Firmware / DSP"), bool(st.firmware), (st.firmware or _("No encontrado")), "linux-firmware")
-        tile(_("Salida principal"), st.front_on, _("Activada ✓") if st.front_on else _("Silenciada ✗"),
-             _("«Front» en el driver: la toma trasera de la tarjeta"))
+        if st.muted:     # PipeWire apaga «Front» al silenciar: no es una avería
+            tile(_("Salida principal"), None, _("Silenciada"), _("En el volumen, no en la tarjeta"))
+        else:
+            tile(_("Salida principal"), st.front_on, _("Activada ✓") if st.front_on else _("Silenciada ✗"),
+                 _("«Front» en el driver: la toma trasera de la tarjeta"))
         ok_out = st.outputs_ok
         tile(_("Ajustes de salida"), ok_out, (_("Aplicados ✓") if ok_out else _("Restablecidos ✗")),
              f"Output Select: {OUTPUT_LABELS.get(st.output_select, st.output_select or '?')}")
 
-        self._vol_updating = True
-        v, _m = pipewire.get_volume(st.pw.sink_id)
+        v, m = pipewire.get_volume(st.pw.sink_id)
         self.out_row.set_tooltip_text(st.pw.sink_name)
         self.out_row.set_subtitle(st.pw.sink_label or _("PipeWire no muestra la salida"))
-        self.out_scale.set_sensitive(v is not None)
-        if v is not None:
-            self.out_scale.set_value(round(v * 100))
-        v, _m = pipewire.get_volume(st.pw.source_id)
+        self.out_vol.show(st.pw.sink_id, v, m)
+        v, m = pipewire.get_volume(st.pw.source_id)
         self.in_row.set_tooltip_text(st.pw.source_name)
         self.in_row.set_subtitle(st.pw.source_label or _("PipeWire no muestra la entrada"))
-        self.in_scale.set_sensitive(v is not None)
-        if v is not None:
-            self.in_scale.set_value(round(v * 100))
-        self._vol_updating = False
+        self.in_vol.show(st.pw.source_id, v, m)
 
-        child = self.flow.get_first_child()
-        while child:
-            nxt = child.get_next_sibling()
-            self.flow.remove(child)
-            child = nxt
+        clear(self.prof_box)
         active = config.load().get("active_profile", "")
-        for name in profiles.list_profiles():
-            b = Gtk.Button(label=name, css_classes=["pill-button"] + (["active-profile"] if name == active else []))
-            b.connect("clicked", lambda _b, n=name: self.app.apply_profile(n))
-            self.flow.append(b)
+        for _theme, title, items in profiles.by_theme():
+            if not items:
+                continue
+            self.prof_box.append(Gtk.Label(label=title, xalign=0, css_classes=["dim-label", "caption"]))
+            flow = pill_flow()
+            for name, _note in items:
+                b = Gtk.Button(label=name, css_classes=["pill-button"] + (["active-profile"] if name == active else []))
+                b.connect("clicked", lambda _b, n=name: self.app.apply_profile(n))
+                flow.append(b)
+            self.prof_box.append(flow)
         # Un grupo por cada tarjeta con perfiles de efectos por software
         for g in self.soft_groups:
             self.widget.remove(g)
@@ -298,8 +259,7 @@ class Inicio(Page):
         for _card_name, label, entries in profiles.soft_groups(self.app.soft_card()):
             g = group(_("Perfiles rápidos para {card}").format(card=GLib.markup_escape_text(label)),
                       _("Efectos por software. Al pulsar uno, el sonido pasa a esta tarjeta con esos efectos."))
-            flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6,
-                               column_spacing=8, row_spacing=8)
+            flow = pill_flow()
             for e in entries:
                 b = Gtk.Button(label=e["name"], css_classes=["pill-button"] + (
                     ["active-profile"] if profiles.soft_is_active(e) else []))
@@ -447,65 +407,95 @@ class Ecualizador(Page):
 
     def build(self):
         g = self.add(group(_("Ecualizador")))
-        self.bind(SwitchRow(self.card, "FX: Equalizer Playback Switch", _("Activado")), g)
-        self.preset = self.bind(ComboRow(self.card, "FX: Equalizer Preset Switch", _("Preset de fábrica"),
-                                         on_change=lambda *_a: GLib.timeout_add(150, self._refresh_bands)), g)
+        self.bind(SwitchRow(self.card, C.EQ_ON, _("Activado"), on_change=lambda *_a: self._show()), g)
+        self.preset = self.bind(ComboRow(self.card, C.EQ_PRESET, _("Preset de fábrica"),
+                                         on_change=lambda *_a: self._show()), g)
         flat = Gtk.Button(label=_("Poner a 0 dB"), valign=Gtk.Align.CENTER)
         flat.connect("clicked", self._flat)
         self.preset.row.add_suffix(flat)
-        bands = Gtk.Box(spacing=6, homogeneous=True, css_classes=["card", "eq-box"])
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, css_classes=["card", "eq-box"])
+        self.curve = Curve(self.FREQS)
+        box.append(self.curve)
+        bands = Gtk.Box(homogeneous=True, margin_start=GUTTER)
         self.bands = []
         for i, f in enumerate(self.FREQS):
-            name = f"EQ Band{i} Playback Volume"
             col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             val = Gtk.Label(css_classes=["value-label", "caption"])
-            ok = self.card.has(name)
-            ci = self.card.info_of(name) if ok else None
-            sc = Gtk.Scale.new_with_range(Gtk.Orientation.VERTICAL, ci.min if ci else 0, ci.max if ci else 48, 1)
+            sc = Gtk.Scale.new_with_range(Gtk.Orientation.VERTICAL, -12, 12, 1)
             sc.set_inverted(True)
             sc.set_draw_value(False)
+            sc.set_round_digits(0)      # el driver va de 1 en 1 dB
+            sc.add_mark(0, Gtk.PositionType.RIGHT, None)
+            sc.set_margin_end(10)       # la marca descentra la barra: así queda bajo su punto de la curva
             sc.set_size_request(-1, 200)
-            sc.set_sensitive(ok)
+            sc.set_sensitive(self.card.has(C.EQ_BANDS[i]))
+            sc.update_property([Gtk.AccessibleProperty.LABEL], [f + " Hz"])
             col.append(val)
             col.append(sc)
             col.append(Gtk.Label(label=f, css_classes=["dim-label", "caption"]))
             bands.append(col)
-            self.bands.append((name, sc, val))
-            sc.connect("value-changed", self._band_changed, name, val)
-        g2 = self.add(Adw.PreferencesGroup(description=_("Con un preset, las bandas en 0 siguen su curva; si mueves una, esa pasa a tu valor. Al elegir otro preset, todas vuelven a 0.") + "\n" + _("Frecuencias de las bandas: las habituales, sin comprobar (el driver no las indica).")))
-        g2.add(bands)
+            self.bands.append((sc, val))
+            sc.connect("value-changed", self._band_changed, i)
+        box.append(bands)
+        g = self.add(group(_("Curva y bandas")))
+        g.add(box)
+        self.add(Adw.PreferencesGroup(description="\n".join((
+            _("Valores en dB. Si mueves una banda con un preset puesto, la curva pasa a ser tuya y partes de esos valores."),
+            _("La escala llega a 12 dB; si pones una banda en 12, se amplía a 24."),
+            _("Frecuencias de las bandas: las habituales, sin comprobar (el driver no las indica).")))))
         self._upd = False
+        self._fit_timer = 0
 
-    @staticmethod
-    def _db(v):
-        d = int(v) - 24
-        return f"{d:+d}" if d else "0"
+    def _band_changed(self, sc, i):
+        if self._upd:
+            return
+        if not self.card.set_eq_band(i, int(round(sc.get_value()))):
+            self.app.toast(_("La tarjeta no ha aceptado el cambio."))
+        self.preset.refresh()
+        self._show(fit=False)
+        # La escala no cambia mientras se arrastra: la barra se movería bajo el ratón.
+        if self._fit_timer:
+            GLib.source_remove(self._fit_timer)
+        self._fit_timer = GLib.timeout_add(400, self._fit)
 
-    def _band_changed(self, sc, name, val):
-        val.set_label(self._db(sc.get_value()))
-        if not self._upd:
-            self.card.set(name, int(sc.get_value()))
+    def _fit(self):
+        if any(sc.get_state_flags() & Gtk.StateFlags.ACTIVE for sc, _val in self.bands):
+            return True
+        self._fit_timer = 0
+        self._show()
+        return False
 
     def _flat(self, *_a):
         if not self.card.set(C.EQ_PRESET, "Flat"):   # quita la curva del preset y pone las bandas a 0
             self.app.toast(_("La tarjeta no ha aceptado el cambio."))
         self.refresh()
 
-    def _refresh_bands(self):
+    def _show(self, fit=True):
+        """Pone la curva y las barras como están en la tarjeta."""
+        curve = self.card.eq_curve()
+        limit = self.curve.limit
+        if fit:
+            limit = 24 if max(abs(v) for v in curve) >= 12 else 12
         self._upd = True
-        for name, sc, val in self.bands:
-            if self.card.has(name):
-                sc.set_value(self.card.get(name, 24))
-                val.set_label(self._db(sc.get_value()))
+        for (sc, val), v in zip(self.bands, curve):
+            sc.set_range(-limit, limit)
+            sc.set_value(v)
+            val.set_label(db_text(v))
         self._upd = False
-        return False
+        self.curve.show(curve, limit)
+        self.curve.set_opacity(1 if self.card.get(C.EQ_ON, False) else 0.4)
 
     def refresh(self):
         super().refresh()
-        self._refresh_bands()
+        self._show()
 
 
-class Microfono(Page):
+MIC_ICONS = ("audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")
+SPEAKER_ICONS = ("audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+
+
+class Microfono(Live, Page):
     icon = "audio-input-microphone-symbolic"
     title = _("Micrófono")
     subtitle = _("Entrada, ganancia y efectos de voz de la tarjeta.")
@@ -514,9 +504,15 @@ class Microfono(Page):
         g = self.add(group(_("Entrada")))
         self.bind(ComboRow(self.card, "Input Source", _("Fuente"), "Input Source", INPUT_LABELS), g)
         self.bind(ComboRow(self.card, C.MIC_BOOST, _("Ganancia del micrófono"), _("Mic Boost")), g)
-        self.bind(ScaleRow(self.card, "Capture Volume", _("Volumen de captura"), fmt=pct), g)
-        self.bind(SwitchRow(self.card, C.WHAT_U_HEAR, _("Grabar lo que suena"),
-                            _("What U Hear")), g)
+        row = Adw.ActionRow(title=_("Volumen del micrófono"), subtitle=_("El mismo que en el Mezclador"))
+        self.vol = Volume(MIC_ICONS, width=260)
+        self.vol.add_to(row)
+        g.add(row)
+        self.start_live()
+        g = self.add(group(_("Grabar lo que suena")))
+        self.bind(SwitchRow(self.card, C.WHAT_U_HEAR, _("Activado"), _("What U Hear")), g)
+        self.bind(ScaleRow(self.card, "What U Hear Capture Volume", _("Volumen"), _("Nivel con el que se graba"),
+                           fmt=pct), g)
         self.voice_group = g = self.add(group(_("Efectos de voz"), experimental=True))
         self.bind(SwitchRow(self.card, "Enable InFX Capture Switch", _("Efectos de entrada activados")), g)
         self.bind(SwitchRow(self.card, "FX: Noise Reduction Capture Switch", _("Reducción de ruido"), _("Noise Reduction")), g)
@@ -530,8 +526,20 @@ class Microfono(Page):
                            VOICEFX_LABELS), g)
         self._build_test()
 
+    def live_busy(self):
+        return self.vol.busy()
+
+    def live_read(self):
+        node = self.app.status.pw.source_id
+        return node, pipewire.get_volume(node)
+
+    def live_show(self, data, started):
+        node, (volume, muted) = data
+        self.vol.show(node, volume, muted, started)
+
     def refresh(self):
         super().refresh()
+        self.live_now()
         text = _("Los perfiles no los cambian: siguen como los dejes.")
         if self.app.status.power_save:
             text += " " + _("El ahorro de energía del audio está encendido y la voz puede sonar metálica: "
@@ -574,31 +582,158 @@ class Microfono(Page):
         threading.Thread(target=mictest.run, args=(self.card.index, phase), daemon=True).start()
 
 
+THEME_ICONS = {"games": "input-gaming-symbolic", "music": "audio-x-generic-symbolic",
+               "movies": "video-x-generic-symbolic", "user": "avatar-default-symbolic"}
+
+
 class Perfiles(Page):
     icon = "view-grid-symbolic"
     title = _("Perfiles")
-    subtitle = _("Guarda y recupera de golpe efectos, ecualizador, entrada del micrófono y ajustes de auriculares (los efectos de voz y la ganancia del micrófono no), y elige qué se carga al iniciar el sistema.")
+    subtitle = _("Guarda y recupera de golpe efectos, ecualizador, entrada del micrófono y ajustes de auriculares (los efectos de voz y la ganancia del micrófono no). Pulsa uno para ponerlo.")
+    COLUMNS = 3
 
     def build(self):
-        g = self.add(group(_("Nuevo perfil")))
-        self.entry = Adw.EntryRow(title=_("Nombre (p. ej. Juegos, Música, Cine)"))
-        save = Gtk.Button(label=_("Guardar lo actual"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
-        save.connect("clicked", self._save)
-        self.entry.add_suffix(save)
-        g.add(self.entry)
-        self.list_group = self.add(group(_("Perfiles guardados de la AE-5")))
-        self.rows = []
-        self.soft_group = self.add(group(_("Perfiles de efectos por software"),
-                                         _("Se crean en la página «Efectos por software»; cada uno es de una tarjeta.")))
-        self.soft_rows = []
+        g = self.add(Adw.PreferencesGroup())
+        self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        g.add(self.box)
+
+    def refresh(self):
+        clear(self.box)
+        active = config.load().get("active_profile", "")
+        for theme, title, items in profiles.by_theme():
+            head = Gtk.Box(spacing=10, css_classes=["section-head"])
+            head.append(Gtk.Image(icon_name=THEME_ICONS[theme], css_classes=["section-icon"]))
+            head.append(Gtk.Label(label=title, xalign=0, css_classes=["heading"]))
+            self.box.append(head)
+            grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True)
+            cards = [self._profile_card(name, note, name == active) for name, note in items]
+            if theme == "user":
+                cards += [self._action_card("+ " + _("Nuevo perfil"), _("Guardar lo actual como perfil nuevo"), self._new),
+                          self._action_card(_("Importar un perfil…"), _("Archivo .json exportado desde AE-5 Control"),
+                                            self._import)]
+            for i, c in enumerate(cards):
+                grid.attach(c, i % self.COLUMNS, i // self.COLUMNS, 1, 1)
+            for i in range(len(cards), self.COLUMNS):   # huecos, para que las tarjetas midan siempre lo mismo
+                grid.attach(Gtk.Box(), i, 0, 1, 1)
+            self.box.append(grid)
+
+    @staticmethod
+    def _card_button(title, note, callback):
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+        texts.append(Gtk.Label(label=title, xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=["profile-name"]))
+        if note:
+            texts.append(Gtk.Label(label=note, xalign=0, wrap=True, css_classes=["profile-note", "caption"]))
+        b = Gtk.Button(child=texts, hexpand=True, css_classes=["flat", "profile-button"])
+        b.connect("clicked", callback)
+        return b
+
+    def _profile_card(self, name, note, active):
+        card = Gtk.Box(css_classes=["card", "profile-card"] + (["active-profile"] if active else []))
+        card.append(self._card_button(name, _("Activo") if active else note, lambda _b: self.app.apply_profile(name)))
+        pop = Gtk.Popover(css_classes=["menu"], has_arrow=False)
+        menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        for label, action, css in ((_("Guardar aquí lo actual"), self._overwrite, []),
+                                   (_("Exportar…"), self._export, []),
+                                   (_("Borrar"), self._delete, ["delete-button"])):
+            b = Gtk.Button(child=Gtk.Label(label=label, xalign=0), css_classes=["flat", "menu-button"] + css)
+            b.connect("clicked", lambda _b, a=action: (pop.popdown(), a(name)))
+            menu.append(b)
+        pop.set_child(menu)
+        card.append(Gtk.MenuButton(icon_name="view-more-symbolic", popover=pop, valign=Gtk.Align.CENTER,
+                                   tooltip_text=_("Guardar, exportar o borrar"), css_classes=["flat"]))
+        return card
+
+    def _action_card(self, title, note, callback):
+        card = Gtk.Box(css_classes=["profile-card", "profile-new"])
+        card.append(self._card_button(title, note, callback))
+        return card
+
+    def _new(self, *_a):
+        entry = Gtk.Entry(placeholder_text=_("Nombre (p. ej. Juegos, Música, Cine)"), activates_default=True)
+        dlg = Adw.AlertDialog(heading=_("Nuevo perfil"), body=_("Guarda los valores que tienes puestos ahora."),
+                              extra_child=entry, default_response="ok", close_response="cancel")
+        dlg.add_response("cancel", _("Cancelar"))
+        dlg.add_response("ok", _("Guardar"))
+        dlg.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_response_enabled("ok", False)
+        entry.connect("changed", lambda *_e: dlg.set_response_enabled("ok", bool(entry.get_text().strip())))
+        dlg.connect("response", lambda _d, r: self._save(entry.get_text().strip()) if r == "ok" else None)
+        dlg.present(self.app.win)
+        entry.grab_focus()
+
+    def _save(self, name):
+        if profiles.exists(name):
+            self.app.confirm(_("Ya hay un perfil «{name}»").format(name=name),
+                             _("Se cambiará por los valores actuales."), _("Reemplazar"), lambda: self._store(name))
+        else:
+            self._store(name)
+
+    def _store(self, name):
+        profiles.save(self.card, name)
+        cfg = config.load()
+        cfg["active_profile"] = name
+        config.save(cfg)
+        self.app.toast(_("Perfil «{name}» guardado.").format(name=name))
+        self.app.refresh_all()
+
+    def _overwrite(self, name):
+        self.app.confirm(_("¿Guardar en «{name}» lo que tienes puesto ahora?").format(name=name),
+                         _("Los valores que tenía el perfil se pierden."), _("Reemplazar"), lambda: self._store(name))
+
+    def _import(self, *_a):
+        dlg = Gtk.FileDialog(title=_("Importar perfil"))
+        dlg.open(self.app.win, None, self._import_done)
+
+    def _import_done(self, dlg, res):
+        try:
+            f = dlg.open_finish(res)
+        except GLib.Error:
+            return
+        from pathlib import Path
+        try:
+            name = profiles.import_file(Path(f.get_path()))
+            self.app.toast(_("Perfil «{name}» importado.").format(name=name))
+        except (OSError, ValueError) as e:
+            self.app.toast(_("No se pudo importar: {e}").format(e=e))
+        self.app.refresh_all()
+
+    def _export(self, name):
+        dlg = Gtk.FileDialog(title=_("Exportar perfil"), initial_name=f"{name}.json")
+
+        def done(d, res):
+            try:
+                f = d.save_finish(res)
+            except GLib.Error:
+                return
+            from pathlib import Path
+            try:
+                profiles.export(name, Path(f.get_path()))
+            except OSError as e:
+                self.app.toast(_("No se pudo exportar: {e}").format(e=e))
+                return
+            self.app.toast(_("Perfil exportado."))
+        dlg.save(self.app.win, None, done)
+
+    def _delete(self, name):
+        def do():
+            profiles.delete(name)
+            self.app.toast(_("Perfil «{name}» borrado.").format(name=name))
+            self.app.refresh_all()
+        self.app.confirm(_("¿Borrar el perfil «{name}»?").format(name=name), _("No se puede deshacer."),
+                         _("Borrar"), do)
+
+
+class Ajustes(Page):
+    icon = "emblem-system-symbolic"
+    title = _("Ajustes")
+    subtitle = _("Arranque, icono de la bandeja e idioma del programa.")
+
+    def build(self):
         self._build_startup()
         self._build_language()
-        g = self.add(group(_("Copias")))
-        row = Adw.ActionRow(title=_("Importar un perfil"), subtitle=_("Archivo .json exportado desde AE-5 Control"))
-        b = Gtk.Button(label=_("Importar…"), valign=Gtk.Align.CENTER)
-        b.connect("clicked", self._import)
-        row.add_suffix(b)
-        g.add(row)
+
+    def refresh(self):
+        self._refresh_startup()
 
     def _build_startup(self):
         g = self.add(group(_("Inicio con el sistema"),
@@ -701,117 +836,27 @@ class Perfiles(Page):
             row.set_sensitive(on)
         self._st_upd = False
 
-    def _save(self, *_a):
-        name = self.entry.get_text().strip()
-        if not name:
-            self.app.toast(_("Escribe un nombre para el perfil."))
-            return
-        if profiles.exists(name):
-            self.app.confirm(_("Ya hay un perfil «{name}»").format(name=name),
-                             _("Se cambiará por los valores actuales."), _("Reemplazar"), lambda: self._store(name))
-        else:
-            self._store(name)
-
-    def _store(self, name):
-        profiles.save(self.card, name)
-        cfg = config.load()
-        cfg["active_profile"] = name
-        config.save(cfg)
-        self.entry.set_text("")
-        self.app.toast(_("Perfil «{name}» guardado.").format(name=name))
-        self.app.refresh_all()
-
-    def _import(self, *_a):
-        dlg = Gtk.FileDialog(title=_("Importar perfil"))
-        dlg.open(self.app.win, None, self._import_done)
-
-    def _import_done(self, dlg, res):
-        try:
-            f = dlg.open_finish(res)
-        except GLib.Error:
-            return
-        from pathlib import Path
-        try:
-            name = profiles.import_file(Path(f.get_path()))
-            self.app.toast(_("Perfil «{name}» importado.").format(name=name))
-        except (OSError, ValueError) as e:
-            self.app.toast(_("No se pudo importar: {e}").format(e=e))
-        self.app.refresh_all()
-
-    def _export(self, name):
-        dlg = Gtk.FileDialog(title=_("Exportar perfil"), initial_name=f"{name}.json")
-
-        def done(d, res):
-            try:
-                f = d.save_finish(res)
-            except GLib.Error:
-                return
-            from pathlib import Path
-            try:
-                profiles.export(name, Path(f.get_path()))
-            except OSError as e:
-                self.app.toast(_("No se pudo exportar: {e}").format(e=e))
-                return
-            self.app.toast(_("Perfil exportado."))
-        dlg.save(self.app.win, None, done)
-
-    def _delete(self, name):
-        def do():
-            profiles.delete(name)
-            self.app.toast(_("Perfil «{name}» borrado.").format(name=name))
-            self.app.refresh_all()
-        self.app.confirm(_("¿Borrar el perfil «{name}»?").format(name=name), _("No se puede deshacer."),
-                         _("Borrar"), do)
-
-    def _refresh_soft(self):
-        for r in self.soft_rows:
-            self.soft_group.remove(r)
-        self.soft_rows = []
-        for e in profiles.soft_list():
-            row = plain_row(title=e["name"], subtitle=e["label"])
-            b = Gtk.Button(label=_("Activar"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
-            b.connect("clicked", lambda _b, e=e: self.app.apply_soft_profile(e))
-            row.add_suffix(b)
-            row.add_suffix(delete_button(lambda e=e: self.app.delete_soft_profile(e)))
-            self.soft_group.add(row)
-            self.soft_rows.append(row)
-        if not self.soft_rows:
-            r = Adw.ActionRow(title=_("Ninguno todavía"))
-            self.soft_group.add(r)
-            self.soft_rows.append(r)
-
-    def refresh(self):
-        self._refresh_startup()
-        self._refresh_soft()
-        for r in self.rows:
-            self.list_group.remove(r)
-        self.rows = []
-        active = config.load().get("active_profile", "")
-        for name in profiles.list_profiles():
-            row = plain_row(title=name, subtitle=_("Activo") if name == active else "")
-            for label, cb, cls in ((_("Activar"), lambda _b, n=name: self.app.apply_profile(n), "suggested-action"),
-                                   (_("Guardar aquí"), lambda _b, n=name: self._overwrite(n), None),
-                                   (_("Exportar…"), lambda _b, n=name: self._export(n), None)):
-                b = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
-                if cls:
-                    b.add_css_class(cls)
-                b.connect("clicked", cb)
-                row.add_suffix(b)
-            row.add_suffix(delete_button(lambda n=name: self._delete(n)))
-            self.list_group.add(row)
-            self.rows.append(row)
-
-    def _overwrite(self, name):
-        profiles.save(self.card, name)
-        self.app.toast(_("Perfil «{name}» actualizado con los valores actuales.").format(name=name))
-
 
 class Diagnostico(Page):
     icon = "dialog-information-symbolic"
     title = _("Diagnóstico")
     subtitle = _("Qué ve el sistema y qué ha cambiado el programa. Todo se puede deshacer.")
 
+    JACKS = {C.HP_JACK: _("Auriculares"), "Mic Jack": _("Micrófono"), "Line Out Front Jack": _("Altavoces delanteros"),
+             "Line Out CLFE Jack": _("Central y subgrave")}
+
     def build(self):
+        g = group(_("Tomas de la AE-5"), _("Lo que detecta la tarjeta en cada toma. En la de altavoces traseros, "
+                                           "la entrada de línea y la óptica no puede saberlo."))
+        self.jacks = {}
+        for name, _plugged in self.card.jacks():
+            row = Adw.ActionRow(title=self.JACKS[name], subtitle=name)
+            self.jacks[name] = Gtk.Label()
+            row.add_suffix(self.jacks[name])
+            g.add(row)
+        if self.jacks:
+            self.add(g)
+            GLib.timeout_add_seconds(1, self._jack_tick)
         self.state_group = self.add(group(_("Estado")))
         self.state_rows = []
         self.fix_group = self.add(group(_("Cambios del programa"), _("Arreglos del asistente que están aplicados.")))
@@ -832,11 +877,24 @@ class Diagnostico(Page):
         row.add_suffix(b)
         g.add(row)
 
+    def _jack_tick(self):
+        if self.widget.get_mapped():
+            self._refresh_jacks()
+        return True
+
+    def _refresh_jacks(self):
+        for name, plugged in self.card.jacks():
+            label = self.jacks.get(name)
+            if label:
+                label.set_label("✓ " + _("enchufado") if plugged else _("nada enchufado"))
+                label.set_css_classes(["jack-on"] if plugged else ["dim-label"])
+
     def _copy(self, *_a):
         self.app.win.get_clipboard().set(self.app.status.report())
         self.app.toast(_("Informe copiado."))
 
     def refresh(self):
+        self._refresh_jacks()
         st = self.app.status
         for r in self.state_rows:
             self.state_group.remove(r)
@@ -917,11 +975,11 @@ class Diagnostico(Page):
 
 
 class Controles(Page):
-    """Controles ALSA de cualquier tarjeta (las demás tarjetas no tienen efectos ni asistente)."""
+    """Controles ALSA de las demás tarjetas, que no tienen páginas propias."""
     icon = "preferences-other-symbolic"
     title = _("Otras tarjetas")
-    subtitle = (_("Volúmenes e interruptores de cualquier tarjeta de sonido, con los nombres que les da su "
-                "driver. Las opciones propias de la AE-5 están en las demás páginas."))
+    subtitle = _("Volúmenes e interruptores de las demás tarjetas, con los nombres que les da su driver. "
+                 "La AE-5 tiene sus propias páginas.")
 
     def build(self):
         g = self.add(group(_("Tarjeta")))
@@ -946,7 +1004,7 @@ class Controles(Page):
         if self.ctl_group is not None:
             self.widget.remove(self.ctl_group)
         self.bound = []
-        card = self.card if (self.card.ok and self.card.index == index) else C.Card(index)
+        card = C.Card(index)
         self.current = index
         g = group(_("Controles"), "" if card.ok else card.error)
         self.ctl_group = g
@@ -964,7 +1022,7 @@ class Controles(Page):
 
     def refresh(self):
         self._upd = True
-        self.cards = system.list_cards()
+        self.cards = [c for c in system.list_cards() if not (self.card.ok and c["index"] == self.card.index)]
         self.card_model.splice(0, self.card_model.get_n_items(),
                                [f"{c['index']} · {c['name']}" for c in self.cards])
         want = self.current
@@ -972,13 +1030,16 @@ class Controles(Page):
             # Por defecto, la tarjeta de la salida de sonido actual.
             nodes, default = pipewire.nodes("Audio/Sink")
             want = next((n.card for n in nodes if n.id == default and n.card is not None), None)
-            if want is None and self.card.ok:
-                want = self.card.index
         idx = next((i for i, c in enumerate(self.cards) if c["index"] == want), 0)
         self.card_row.set_selected(idx)
         self._upd = False
+        self.card_row.set_sensitive(bool(self.cards))
+        self.card_row.set_subtitle("" if self.cards else _("No hay más tarjetas de sonido."))
         if self.cards:
             self._show(self.cards[idx]["index"])
+        elif self.ctl_group is not None:
+            self.widget.remove(self.ctl_group)
+            self.ctl_group, self.current = None, None
 
 
 class EfectosSoftware(Page):
@@ -1048,6 +1109,9 @@ class EfectosSoftware(Page):
         self.p_entry.add_suffix(self.p_save)
         self.pg.add(self.p_entry)
         self.p_rows = []
+        self.og = self.add(group(_("Perfiles de otras tarjetas"),
+                                 _("Al activar uno, el sonido pasa a su tarjeta con esos efectos.")))
+        self.o_rows = []
 
     def _profile_card(self):
         """(node.name, nombre visible) de la tarjeta a la que van los perfiles, o None."""
@@ -1070,28 +1134,34 @@ class EfectosSoftware(Page):
     def _refresh_profiles(self):
         for r in self.p_rows:
             self.pg.remove(r)
-        self.p_rows = []
+        for r in self.o_rows:
+            self.og.remove(r)
         pc = self._profile_card()
         self.pg.set_description(_("Se guardan para: {card}").format(card=GLib.markup_escape_text(pc[1])) if pc else
                                 _("Elige otra tarjeta en el botón de arriba para crear sus perfiles."))
         self.p_entry.set_sensitive(pc is not None)
-        for e in ([profiles.soft_flat(*pc)] + profiles.soft_list(pc[0]) if pc else []):
-            row = plain_row(title=e["name"], subtitle=_("En uso") if profiles.soft_is_active(e) else "")
-            buttons = (
-                    (_("Activar"), lambda _b, e=e: self.app.apply_soft_profile(e), "suggested-action"),)
-            if not e.get("flat"):
-                buttons += (
-                    (_("Guardar aquí"), lambda _b, e=e: self._overwrite(e), None),)
-            for label, cb, cls in buttons:
-                b = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
-                if cls:
-                    b.add_css_class(cls)
-                b.connect("clicked", cb)
-                row.add_suffix(b)
-            if not e.get("flat"):
-                row.add_suffix(delete_button(lambda e=e: self.app.delete_soft_profile(e)))
-            self.pg.add(row)
-            self.p_rows.append(row)
+        mine = [profiles.soft_flat(*pc)] + profiles.soft_list(pc[0]) if pc else []
+        others = [e for e in profiles.soft_list() if not pc or e["card"] != pc[0]]
+        self.p_rows = [self._profile_row(e, _("En uso") if profiles.soft_is_active(e) else "") for e in mine]
+        self.o_rows = [self._profile_row(e, e["label"], overwrite=False) for e in others]
+        for r in self.p_rows:
+            self.pg.add(r)
+        for r in self.o_rows:
+            self.og.add(r)
+        self.og.set_visible(bool(others))
+
+    def _profile_row(self, e, subtitle, overwrite=True):
+        row = plain_row(title=e["name"], subtitle=subtitle)
+        buttons = [(_("Activar"), lambda _b: self.app.apply_soft_profile(e), ["suggested-action"])]
+        if overwrite and not e.get("flat"):
+            buttons.append((_("Guardar aquí"), lambda _b: self._overwrite(e), []))
+        for label, cb, css in buttons:
+            b = Gtk.Button(label=label, valign=Gtk.Align.CENTER, css_classes=css)
+            b.connect("clicked", cb)
+            row.add_suffix(b)
+        if not e.get("flat"):
+            row.add_suffix(delete_button(lambda: self.app.delete_soft_profile(e)))
+        return row
 
     def _overwrite(self, e):
         profiles.soft_save(e["name"], e["card"], e["label"], self.fx.settings())

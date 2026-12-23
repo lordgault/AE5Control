@@ -13,10 +13,25 @@ SOUND_FILTER = "AE-5: Sound Filter"
 MIC_BOOST = "Mic Boost Capture Switch"
 INPUT_SOURCE = "Input Source"
 WHAT_U_HEAR = "What U Hear Capture Switch"
+EQ_ON = "FX: Equalizer Playback Switch"
 EQ_PRESET = "FX: Equalizer Preset Switch"
 EQ_BANDS = tuple(f"EQ Band{i} Playback Volume" for i in range(10))
 EQ_ZERO = 24     # valor del driver para 0 dB
+# Curva en dB de cada preset (ca0132.c, ca0132_alt_eq_presets): el driver no la enseña.
+EQ_PRESETS = {
+    "Flat": (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    "Acoustic": (0, 1.1, 2, 0, 0, 0, 0, 2, 2, 2),
+    "Classical": (0, 6, 6, 3.1, 0, 0, 0, 0, 3.1, 3.1),
+    "Country": (-1.2, 0, 1.3, 1.3, 1.1, 0, 0, 2, 3.1, 4),
+    "Dance": (-1.2, 2, 3.1, 4.2, -1.2, -1.2, 0, 0, 4, 4),
+    "Jazz": (0, 0, 1.1, 4, 4, 4, 0, 1.1, 3.1, 3.1),
+    "New Age": (0, 2, 2, 0, 0, 0, 1.1, 2, 2, 2),
+    "Pop": (-1.6, 0, 2, 2, 0, -1.2, -1.2, 0, 3.1, 6),
+    "Rock": (-1.2, -1.2, 1.1, 2, -1.2, -1.2, 0, 0, 4, 4),
+    "Vocal": (-2, -1.2, -1.2, 0, 3.1, 4, 3.1, 0, 0, 1.1),
+}
 HP_JACK = "Headphone Jack"
+JACKS = (HP_JACK, "Mic Jack", "Line Out Front Jack", "Line Out CLFE Jack")
 AE5_CONTROLS = (HP_GAIN, SOUND_FILTER)
 
 
@@ -110,6 +125,35 @@ class Card:
     def info_of(self, name):
         return self.mixer.info(name) if self.has(name) else None
 
+    def eq_curve(self):
+        """Los dB que suenan en cada banda. Con un preset, el driver deja las
+        bandas a 0 aunque suene la curva del preset."""
+        preset = EQ_PRESETS.get(self.get(EQ_PRESET), EQ_PRESETS["Flat"])
+        out = []
+        for name, db in zip(EQ_BANDS, preset):
+            v = self.get(name, EQ_ZERO)
+            out.append(db if v == EQ_ZERO else v - EQ_ZERO)
+        return out
+
+    def set_eq_band(self, i, db):
+        """Cambia una banda. Si había un preset, la curva pasa a ser del
+        usuario: se quita el preset y las demás bandas se quedan con sus
+        valores, redondeados a 1 dB (el paso del driver)."""
+        if self.get(EQ_PRESET, "Flat") == "Flat":
+            return self.set(EQ_BANDS[i], EQ_ZERO + db)
+        curve = [round(v) for v in self.eq_curve()]
+        curve[i] = db
+        ok = self.set(EQ_PRESET, "Flat")
+        for name, v in zip(EQ_BANDS, curve):
+            if v:
+                ok = self.set(name, EQ_ZERO + v) and ok
+        return ok
+
+    def jacks(self):
+        """Tomas en las que la tarjeta detecta si hay algo: [(control, enchufado)].
+        Las demás (traseros, línea y óptica) no lo detectan."""
+        return [(n, bool(self.get(n, False))) for n in JACKS if self.has(n)]
+
     def mixer_controls(self):
         """Controles que se pueden cambiar (interfaz MIXER y escribibles), en orden."""
         if not self.ok:
@@ -171,6 +215,8 @@ class Status:
         self.output_select = card.get(OUTPUT_SELECT, "")
         self.auto_detect = bool(card.get(AUTO_DETECT, False))
         self.pw = pipewire.state(card.index) if card.ok else pipewire.PwState()
+        # Al silenciar la salida, PipeWire apaga «Front»: no es una avería (Registro, Entrada 102).
+        self.muted = self.pw.sink_muted
         from . import config
         self.outputs_ok = outputs_ok(card, config.load()) if card.ok else False
         self.ubuntu_restore = system.ubuntu_restores_alsa()
@@ -189,7 +235,9 @@ class Status:
                                    "y el filtro. Fuerza el modelo AE-5 en el asistente y reinicia.").format(sub=sub)))
         if not self.firmware:
             out.append(("aviso", _("No se encuentra el firmware ctefx (paquete linux-firmware).")))
-        if not self.front_on:
+        if self.muted:
+            out.append(("aviso", _("La salida está silenciada en el volumen (Mezclador, teclado o ajustes de Ubuntu).")))
+        elif not self.front_on:
             out.append(("error", _("La salida principal («Front» en el driver, que es la toma trasera) está silenciada: la tarjeta no suena.")))
         if not self.outputs_ok and not (self.pw.ok and self.pw.digital):
             out.append(("aviso", _("La salida activa o la detección de auriculares no están como las elegiste en Salidas "
