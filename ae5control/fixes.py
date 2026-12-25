@@ -223,7 +223,7 @@ def start_keeper_now():
     pkg_parent = str(Path(__file__).resolve().parent.parent)
     env = dict(os.environ)
     env["PYTHONPATH"] = pkg_parent + (":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-    subprocess.Popen([sys.executable, "-m", "ae5control", "--keeper"], env=env,
+    subprocess.Popen([sys.executable, "-m", "ae5control", "--keeper"], env=env, cwd=pkg_parent,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 

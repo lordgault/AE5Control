@@ -442,6 +442,14 @@ msgstr "Software effects"
 msgid "El archivo no es un perfil de AE-5 Control."
 msgstr "The file is not an AE-5 Control profile."
 
+#: ae5control/profiles.py
+msgid "El archivo es demasiado grande para ser un perfil."
+msgstr "The file is too big to be a profile."
+
+#: ae5control/keeper.py
+msgid "No se pudo leer el perfil «{name}»."
+msgstr "The profile “{name}” could not be read."
+
 #: ae5control/profiles.py:238
 msgid "Rock"
 msgstr "Rock"

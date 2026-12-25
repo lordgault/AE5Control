@@ -506,6 +506,14 @@ msgstr ""
 msgid "El archivo no es un perfil de AE-5 Control."
 msgstr ""
 
+#: ae5control/profiles.py
+msgid "El archivo es demasiado grande para ser un perfil."
+msgstr ""
+
+#: ae5control/keeper.py
+msgid "No se pudo leer el perfil «{name}»."
+msgstr ""
+
 #: ae5control/profiles.py:238
 msgid "Rock"
 msgstr ""

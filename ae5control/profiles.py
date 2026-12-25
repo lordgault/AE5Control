@@ -43,6 +43,10 @@ NOT_IN_PROFILES = {
 }
 
 
+MAX_SIZE = 64 * 1024     # caracteres; un perfil completo no llega a 2 KB
+MAX_INT = 2 ** 31        # los controles ALSA enteros caben de sobra
+
+
 def folder():
     d = config.config_dir() / "perfiles"
     d.mkdir(exist_ok=True)
@@ -54,11 +58,37 @@ def _file(name):
     return folder() / f"{safe}.json"
 
 
+def _good_value(name, value):
+    if value is None:        # un control que no se pudo leer al guardar: no se aplica
+        return True
+    if isinstance(value, int) and not isinstance(value, bool):
+        return abs(value) < MAX_INT
+    return isinstance(value, (bool, str)) and name not in EQ_BANDS
+
+
+def _read(path):
+    """Lee un perfil y comprueba su forma. ValueError si no es un perfil."""
+    bad = _("El archivo no es un perfil de AE-5 Control.")
+    try:
+        with path.open() as f:
+            text = f.read(MAX_SIZE + 1)
+        data = json.loads(text) if len(text) <= MAX_SIZE else None
+    except (ValueError, RecursionError):
+        raise ValueError(bad) from None
+    if len(text) > MAX_SIZE:
+        raise ValueError(_("El archivo es demasiado grande para ser un perfil."))
+    if not (isinstance(data, dict) and isinstance(data.get("controls"), dict)
+            and isinstance(data.get("name", ""), str) and isinstance(data.get("factory", ""), str)
+            and all(_good_value(n, v) for n, v in data["controls"].items())):
+        raise ValueError(bad)
+    return data
+
+
 def list_profiles():
     out = []
     for p in sorted(folder().glob("*.json")):
         try:
-            out.append(json.loads(p.read_text()).get("name", p.stem))
+            out.append(_read(p).get("name", p.stem))
         except (OSError, ValueError):
             pass
     return out
@@ -83,17 +113,27 @@ def save(card, name):
 
 
 def load(name):
-    return json.loads(_file(name).read_text())
+    return _read(_file(name))
+
+
+def _allowed(name):
+    """True si un perfil puede cambiar ese control."""
+    return name in PROFILE_CONTROLS and name not in NOT_IN_PROFILES
 
 
 def _fits(card, name, value):
     """Un sí/no guardado para un control que en la tarjeta es una lista no se
     aplica: pasaba con «Cambio de voz» en los perfiles de la tarjeta simulada
-    hasta la 0.8.1 (True habría puesto la segunda voz de la lista)."""
-    if isinstance(value, bool) and card.has(name):
-        ci = card.info_of(name)
-        return ci is None or ci.type != alsa.TYPE_ENUMERATED
-    return True
+    hasta la 0.8.1 (True habría puesto la segunda voz de la lista). Tampoco una
+    opción que la lista no tiene ni un texto para un número o un sí/no."""
+    ci = card.info_of(name)
+    if ci is None:
+        return True
+    if ci.type == alsa.TYPE_ENUMERATED:
+        return isinstance(value, str) and value in ci.items
+    if ci.type == alsa.TYPE_INTEGER:
+        return isinstance(value, int) and not isinstance(value, bool)
+    return isinstance(value, bool)
 
 
 def _already(card, name, value):
@@ -115,10 +155,11 @@ def apply(card, name, everything=False):
     data = load(name)
     again = current(card) == (name, False)
     failed = []
-    # Los perfiles guardados antes de la 0.8.10 pueden llevar «Enable InFX»: se ignora.
+    # Los perfiles guardados antes de la 0.8.10 pueden llevar «Enable InFX»
+    # y otros controles que no son de un perfil: se ignoran.
     ctrls = data.get("controls", {})
     for n, v in ctrls.items():
-        if v is None or n in NOT_IN_PROFILES or not _fits(card, n, v):
+        if v is None or not _allowed(n) or not _fits(card, n, v):
             continue
         resend = everything or (again and n.startswith(("FX: ", "EQ Band")))
         if not resend and n == EQ_PRESET and card.get(n) == v == "Flat":
@@ -208,17 +249,21 @@ def export(name, dest):
 
 
 def import_file(src):
-    data = json.loads(src.read_text())
-    if "controls" not in data:
-        raise ValueError(_("El archivo no es un perfil de AE-5 Control."))
+    """Copia un perfil de un archivo. Solo entran los controles que guardaría
+    save(); la marca «factory» tampoco, porque lo importado va con los del usuario."""
+    data = _read(src)
     base = name = data.get("name") or src.stem
     n = 2
     while exists(name):      # no pisar un perfil que ya está
         name = f"{base} {n}"
         n += 1
-    data["name"] = name
-    data.pop("factory", None)     # lo importado va con los del usuario
-    _file(name).write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    ctrls = {n: v for n, v in data["controls"].items() if _allowed(n)}
+    text = json.dumps({"name": name, "version": 1, "controls": ctrls}, indent=2, ensure_ascii=False)
+    try:
+        text.encode()
+    except UnicodeEncodeError:
+        raise ValueError(_("El archivo no es un perfil de AE-5 Control.")) from None
+    _file(name).write_text(text)
     return name
 
 

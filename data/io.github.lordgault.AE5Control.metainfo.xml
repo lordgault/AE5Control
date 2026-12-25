@@ -53,6 +53,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.8.26-beta" date="2026-12-25" type="development">
+      <description>
+        <p>Security fixes. Updating is recommended.</p>
+        <p xml:lang="es">Arreglos de seguridad. Se recomienda actualizar.</p>
+      </description>
+    </release>
     <release version="0.8.25-beta" date="2026-12-23" type="development">
       <description>
         <p>New interface: Mixer page, Settings page, profiles grouped by theme and an equalizer with its curve drawn. Ten built-in profiles for games, music, movies and night. Sound comes back on its own after unplugging and plugging in the headphones. The profile mark follows changes made by hand, and switching profiles no longer cuts the music unless you do it very quickly. Diagnostics shows what is plugged into each jack.</p>

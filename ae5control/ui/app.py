@@ -340,7 +340,12 @@ class App(Adw.Application):
 
     # ----- acciones -----
     def apply_profile(self, name):
-        failed = profiles.apply(self.card, name)
+        try:
+            failed = profiles.apply(self.card, name)
+        except (OSError, ValueError):
+            self.refresh_all()
+            self.toast(_("No se pudo leer el perfil «{name}».").format(name=name))
+            return
         cfg = config.load()
         cfg["active_profile"] = name
         config.save(cfg)

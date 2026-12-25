@@ -141,7 +141,7 @@ def open_window():
     pkg_parent = str(Path(__file__).resolve().parent.parent)
     env = dict(os.environ)
     env["PYTHONPATH"] = pkg_parent + (":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-    subprocess.Popen([sys.executable, "-m", "ae5control"], env=env, start_new_session=True,
+    subprocess.Popen([sys.executable, "-m", "ae5control"], env=env, cwd=pkg_parent, start_new_session=True,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -332,7 +332,11 @@ class Keeper:
         return profiles.soft_current(cur.name) == ("" if entry.get("flat") else entry["name"], False)
 
     def _profile(self, name):
-        profiles.apply(self.card, name)
+        try:
+            profiles.apply(self.card, name)
+        except (OSError, ValueError):
+            log(_("No se pudo leer el perfil «{name}».").format(name=name))
+            return
         cfg = config.load()
         cfg["active_profile"] = name
         config.save(cfg)

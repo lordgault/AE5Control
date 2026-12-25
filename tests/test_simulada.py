@@ -4,15 +4,13 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TMP = tempfile.mkdtemp()
 os.environ.update(AE5_SIMULAR="1", XDG_CONFIG_HOME=os.path.join(TMP, "cfg"), HOME=os.path.join(TMP, "home"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from ae5control import card as C, fixes, keeper, config, profiles, system  # noqa: E402
-import ae5control.fixes as F  # noqa: E402
-
-F.start_keeper_now = lambda: None
 
 
 class Simulada(unittest.TestCase):
@@ -39,7 +37,8 @@ class Simulada(unittest.TestCase):
         system.AUTOSTART_DIR.mkdir(parents=True, exist_ok=True)
         system.OLD_AUTOSTART.write_text("viejo")
         k = fixes.Keeper(self.card, C.Status(self.card))
-        k.apply()
+        with mock.patch.object(fixes, "start_keeper_now"):     # sin arrancar un guardián de verdad
+            k.apply()
         self.assertTrue(system.KEEPER_AUTOSTART.exists())
         self.assertFalse(system.OLD_AUTOSTART.exists())
         k.undo()

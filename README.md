@@ -10,7 +10,7 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 
 > ⚠️ **Hecho con IA.** El código, el icono y la documentación de AE-5 Control los ha escrito Claude, una IA de Anthropic, siguiendo las indicaciones de Patrick, autor del proyecto, que lo ha dirigido y probado en su PC. Revísalo antes de usarlo, como con cualquier programa.
 
-> 🧪 **Versión beta (0.8.25).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares Razer Kraken X Lite conectados a la tarjeta con sus dos minijacks (salida y micrófono). También se usaron unos auriculares USB Razer Barracuda X, para comprobar los efectos por software en otra tarjeta. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, ecualizador banda a banda, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, que la salida óptica se activa y se apaga sin dejar mudos los auriculares, y que cambiar los efectos del micrófono sin que suene nada, o cargar «Lo último que dejé» al iniciar sesión, ya no hace silbar la tarjeta, que con el ahorro de energía del audio apagado no vuelve el sonido metálico (también tras reiniciar), que la ganancia del micrófono se mantiene al cambiar de perfil, que la barra de volumen sigue a la bandeja, los efectos de voz del micrófono (reducción de ruido, enfoque de voz, volumen inteligente y cambio de voz) con el botón «Probar», que de momento son **experimentales**, el aviso de programas que usan la AE-5 por ALSA, la marca del perfil en el menú de la bandeja, los perfiles predeterminados, que el sonido y el micrófono vuelven solos al desenchufar y enchufar, y las tomas traseras de auriculares y de altavoces (esta, con los Kraken X Lite enchufados en ella; con altavoces de verdad no se ha probado, pero se da por buena así). **Sin probar todavía:** la salida óptica con un receptor (ver más abajo) y el paquete Flatpak instalado.
+> 🧪 **Versión beta (0.8.26).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares Razer Kraken X Lite conectados a la tarjeta con sus dos minijacks (salida y micrófono). También se usaron unos auriculares USB Razer Barracuda X, para comprobar los efectos por software en otra tarjeta. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, ecualizador banda a banda, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, que la salida óptica se activa y se apaga sin dejar mudos los auriculares, y que cambiar los efectos del micrófono sin que suene nada, o cargar «Lo último que dejé» al iniciar sesión, ya no hace silbar la tarjeta, que con el ahorro de energía del audio apagado no vuelve el sonido metálico (también tras reiniciar), que la ganancia del micrófono se mantiene al cambiar de perfil, que la barra de volumen sigue a la bandeja, los efectos de voz del micrófono (reducción de ruido, enfoque de voz, volumen inteligente y cambio de voz) con el botón «Probar», que de momento son **experimentales**, el aviso de programas que usan la AE-5 por ALSA, la marca del perfil en el menú de la bandeja, los perfiles predeterminados, que el sonido y el micrófono vuelven solos al desenchufar y enchufar, y las tomas traseras de auriculares y de altavoces (esta, con los Kraken X Lite enchufados en ella; con altavoces de verdad no se ha probado, pero se da por buena así). **Sin probar todavía:** la salida óptica con un receptor (ver más abajo) y el paquete Flatpak instalado.
 
 ## Qué hace
 
@@ -106,7 +106,7 @@ Descarga el paquete de la [última versión](https://github.com/lordgault/AE5Con
 ### .deb (Ubuntu, Debian y derivadas)
 
 ```
-sudo apt install ./ae5-control_0.8.25-beta_all.deb
+sudo apt install ./ae5-control_0.8.26-beta_all.deb
 ```
 
 Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarlo: `sudo apt remove ae5-control`. Si actualizas desde la 0.1 y el guardián sigue en marcha, ciérralo antes con `pkill -f "ae5-control --keeper"` o reinicia la sesión.
@@ -114,8 +114,8 @@ Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarl
 ### AppImage
 
 ```
-chmod +x AE-5_Control-0.8.25-beta-x86_64.AppImage
-./AE-5_Control-0.8.25-beta-x86_64.AppImage
+chmod +x AE-5_Control-0.8.26-beta-x86_64.AppImage
+./AE-5_Control-0.8.26-beta-x86_64.AppImage
 ```
 
 Es una AppImage ligera: usa el Python 3, GTK 4 y libadwaita del sistema, que tienen que estar instalados (en Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
@@ -126,7 +126,7 @@ GitHub lo construye y lo añade a cada versión unos minutos después de publica
 
 ```
 flatpak install --user flathub org.gnome.Platform//51
-flatpak install --user ./AE-5_Control-0.8.25-beta-x86_64.flatpak
+flatpak install --user ./AE-5_Control-0.8.26-beta-x86_64.flatpak
 ```
 
 Dentro de Flatpak, los arreglos que piden contraseña se lanzan en el sistema con `flatpak-spawn --host`.
@@ -138,8 +138,8 @@ Python 3.10 o posterior, PyGObject, GTK 4, libadwaita 1.5 o posterior, alsa-lib,
 ## Construir
 
 ```
-sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.25~beta_all.deb
-sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.25-beta-x86_64.AppImage
+sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.26~beta_all.deb
+sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.26-beta-x86_64.AppImage
 flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.lordgault.AE5Control.yml
 ```
 
@@ -174,7 +174,7 @@ Control center for the **Creative Sound BlasterX AE-5 Plus** sound card on Linux
 
 > ⚠️ **Made with AI.** The code, icon and documentation of AE-5 Control were written by Claude, an AI by Anthropic, following the directions of Patrick, the project's author, who guided it and tested it on his PC. Review it before use, as with any program.
 
-> 🧪 **Beta version (0.8.25).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and a Razer Kraken X Lite headset plugged into the card with its two mini jacks (output and microphone). Razer Barracuda X USB headphones were also used, to check the software effects on another card. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, the equalizer band by band, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, turning the optical output on and off without leaving the headphones silent, and that changing the microphone effects while nothing plays, or loading "The last settings I used" at login, no longer makes the card whistle, that with audio power saving off the metallic sound does not come back (also after a restart), that the microphone gain stays the same when switching profiles, that the volume slider follows the tray, the microphone voice effects (noise reduction, voice focus, smart volume and voice change) with the "Test" button, which are **experimental** for now, the warning about programs that use the AE-5 through ALSA, the profile mark in the tray menu, the built-in profiles, that sound and microphone come back on their own after unplugging and plugging in, and the rear headphone and speaker jacks (the latter with the Kraken X Lite plugged into it; not tried with real speakers, but taken as working). **Not tested yet:** the optical output with a receiver (see below) and the installed Flatpak.
+> 🧪 **Beta version (0.8.26).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and a Razer Kraken X Lite headset plugged into the card with its two mini jacks (output and microphone). Razer Barracuda X USB headphones were also used, to check the software effects on another card. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, the equalizer band by band, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, turning the optical output on and off without leaving the headphones silent, and that changing the microphone effects while nothing plays, or loading "The last settings I used" at login, no longer makes the card whistle, that with audio power saving off the metallic sound does not come back (also after a restart), that the microphone gain stays the same when switching profiles, that the volume slider follows the tray, the microphone voice effects (noise reduction, voice focus, smart volume and voice change) with the "Test" button, which are **experimental** for now, the warning about programs that use the AE-5 through ALSA, the profile mark in the tray menu, the built-in profiles, that sound and microphone come back on their own after unplugging and plugging in, and the rear headphone and speaker jacks (the latter with the Kraken X Lite plugged into it; not tried with real speakers, but taken as working). **Not tested yet:** the optical output with a receiver (see below) and the installed Flatpak.
 
 The interface is in **English and Spanish** (system language by default; change it in Settings).
 
@@ -235,9 +235,9 @@ The setting affects every card that uses that driver, such as the one built into
 
 Download a package from the [latest release](https://github.com/lordgault/AE5Control/releases/latest).
 
-- **.deb:** `sudo apt install ./ae5-control_0.8.25-beta_all.deb` — remove with `sudo apt remove ae5-control`.
-- **AppImage:** `chmod +x AE-5_Control-0.8.25-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
-- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.25-beta-x86_64.flatpak`.
+- **.deb:** `sudo apt install ./ae5-control_0.8.26-beta_all.deb` — remove with `sudo apt remove ae5-control`.
+- **AppImage:** `chmod +x AE-5_Control-0.8.26-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
+- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.26-beta-x86_64.flatpak`.
 
 Requirements: Python 3.10+, PyGObject, GTK 4, libadwaita 1.5+, alsa-lib, PipeWire and WirePlumber.
 

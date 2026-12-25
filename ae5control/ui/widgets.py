@@ -72,7 +72,7 @@ class SwitchRow(Bound):
     def __init__(self, card, name, title, subtitle="", on_change=None):
         super().__init__(card, name)
         self.on_change = on_change
-        self.row = Adw.SwitchRow(title=title, subtitle=subtitle if self.available else MISSING)
+        self.row = plain_row(title, subtitle if self.available else MISSING, Adw.SwitchRow)
         self.row.set_sensitive(self.available)
         self.row.connect("notify::active", self._changed)
         self.refresh()
@@ -109,7 +109,7 @@ class ComboRow(Bound):
             else:
                 self.available = False
         model = Gtk.StringList.new([self.labels.get(i, i) for i in self.items])
-        self.row = combo_row(title=title, subtitle=subtitle if self.available else MISSING, model=model)
+        self.row = plain_row(title, subtitle if self.available else MISSING, combo_row, model=model)
         self.row.set_sensitive(self.available)
         self.row.connect("notify::selected", self._changed)
         self.refresh()
@@ -141,7 +141,7 @@ class ScaleRow(Bound):
     def __init__(self, card, name, title, subtitle="", fmt=None, width=260):
         super().__init__(card, name)
         self.fmt = fmt or (lambda v, ci: str(v))
-        self.row = Adw.ActionRow(title=title, subtitle=subtitle if self.available else MISSING)
+        self.row = plain_row(title, subtitle if self.available else MISSING)
         self.ci = card.info_of(name) if self.available else None
         if self.ci is None or self.ci.type != alsa.TYPE_INTEGER:
             self.available = False
@@ -196,10 +196,11 @@ def experimental_tag():
     return Gtk.Label(label=_("experimental"), css_classes=["tag-untested"], valign=Gtk.Align.CENTER)
 
 
-def plain_row(title, subtitle="", **props):
+def plain_row(title, subtitle="", make=Adw.ActionRow, **props):
     """Fila con textos de fuera (nombres de perfiles, tarjetas, programas), que
-    pueden llevar «&» o «<» y no son marcado de Pango."""
-    row = Adw.ActionRow(use_markup=False, **props)
+    pueden llevar «&» o «<» y no son marcado de Pango. Los textos se ponen
+    después de crearla: si van a la vez, GTK los lee antes como marcado."""
+    row = make(use_markup=False, **props)
     row.set_title(title)
     row.set_subtitle(subtitle)
     return row
