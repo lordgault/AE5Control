@@ -100,6 +100,8 @@ La página «Iluminación» depende del kernel. Desde el 7.4, el driver controla
 
 El driver solo pone colores fijos, sin animaciones. Hemos hecho la página con el código del driver y una tarjeta simulada: si tienes un kernel que controle las luces, cuéntanos en [un aviso](https://github.com/lordgault/AE5Control/issues) si te funcionan.
 
+![Página Iluminación, con una tarjeta simulada](docs/capturas/iluminacion.png)
+
 ### Lo que no hace (todavía)
 
 - **Panel frontal de la caja:** no funciona con el driver actual.
@@ -236,6 +238,8 @@ The setting affects every card that uses that driver, such as the one built into
 The "Lighting" page depends on the kernel. Since 7.4, the driver controls the LED strip connected to the card. The five lights on the card itself are in the code of 7.5, still in development (checked on 2026-12-27). With an older kernel, such as Ubuntu 26.04's 7.0, the page is not shown.
 
 The driver only sets fixed colors, with no animations. We built the page from the driver's code and a simulated card: if your kernel controls the lights, tell us in [an issue](https://github.com/lordgault/AE5Control/issues) whether they work for you.
+
+![Lighting page, with a simulated card](docs/capturas/iluminacion.png)
 
 ### Not supported (yet)
 
