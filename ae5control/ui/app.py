@@ -10,7 +10,7 @@ from gi.repository import Adw, Gtk, Gdk, Gio, GLib, Pango  # noqa: E402
 
 from .. import __version__, card as C, config, profiles, system  # noqa: E402
 from .pages import (Inicio, Salidas, Efectos, Ecualizador, EfectosSoftware, Microfono, Perfiles,  # noqa: E402
-                    Diagnostico, Controles, Ajustes)
+                    Diagnostico, Controles, Ajustes, page_width)
 from .mixer import Mezclador  # noqa: E402
 from .wizard import Asistente  # noqa: E402
 from ..i18n import _  # noqa: E402
@@ -191,8 +191,23 @@ class App(Adw.Application):
         body.append(tv)
         self.toasts.set_child(body)
         self.win.set_content(self.toasts)
+        self._fit_id = 0
+        self.win.connect("realize", lambda w: w.get_surface().connect("layout", self._layout))
         self.show_page("inicio")
         GLib.timeout_add_seconds(1, self._marks_tick)
+
+    def _layout(self, *_a):
+        # la medida nueva se sabe al terminar de recolocar la ventana, no durante el aviso
+        if not self._fit_id:
+            self._fit_id = GLib.idle_add(self._fit_width)
+
+    def _fit_width(self):
+        self._fit_id = 0
+        available = self.stack.get_width()
+        if available > 0:
+            for page in self.pages.values():
+                page.set_width(page_width(available))
+        return False
 
     def _nav(self, lb, row):
         self.show_page(row.key)

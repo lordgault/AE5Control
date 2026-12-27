@@ -50,24 +50,31 @@ def pill_flow():
     return Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, column_spacing=8, row_spacing=8)
 
 
-PAGE_WIDTH = 1000     # ancho máximo del contenido, en píxeles
+PAGE_WIDTH = 1000     # ancho mínimo que se intenta dar al contenido, en píxeles
+SIDE_MARGIN = 200     # hueco a cada lado cuando la ventana es ancha
 
 
-def widen(page):
-    """Ensancha un Adw.PreferencesPage. libadwaita limita su contenido a 600 px y
-    no da una propiedad para cambiarlo: se busca el Adw.Clamp que lleva dentro.
-    Si una versión futura no lo tuviera, se queda el ancho de fábrica."""
+def page_width(available):
+    """Ancho del contenido para el hueco que hay a la derecha de la barra lateral.
+    En una ventana ancha deja SIDE_MARGIN a cada lado. Si así quedara más estrecho que
+    PAGE_WIDTH, usa PAGE_WIDTH, y Adw.Clamp lo encoge si no cabe."""
+    return max(PAGE_WIDTH, available - 2 * SIDE_MARGIN)
+
+
+def find_clamp(page):
+    """El Adw.Clamp que lleva dentro un Adw.PreferencesPage. libadwaita limita con él su
+    contenido a 600 px y no da una propiedad para cambiarlo. None si una versión futura
+    no lo tuviera: entonces se queda el ancho de fábrica."""
     todo = [page]
     while todo:
         w = todo.pop()
         if isinstance(w, Adw.Clamp):
-            w.set_maximum_size(PAGE_WIDTH)
-            w.set_tightening_threshold(PAGE_WIDTH)
-            return
+            return w
         child = w.get_first_child()
         while child:
             todo.append(child)
             child = child.get_next_sibling()
+    return None
 
 
 class Page:
@@ -80,7 +87,8 @@ class Page:
         self.card = app.card
         self.bound = []
         self.widget = Adw.PreferencesPage()
-        widen(self.widget)
+        self.clamp = find_clamp(self.widget)
+        self.set_width(PAGE_WIDTH)
         head = Adw.PreferencesGroup()
         box = Gtk.Box(spacing=14)
         ic = Gtk.Image.new_from_icon_name(self.icon)
@@ -95,6 +103,11 @@ class Page:
         head.add(box)
         self.widget.add(head)
         self.build()
+
+    def set_width(self, width):
+        if self.clamp:
+            self.clamp.set_maximum_size(width)
+            self.clamp.set_tightening_threshold(width)
 
     def add(self, g):
         self.widget.add(g)
