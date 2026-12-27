@@ -6,7 +6,8 @@ from gi.repository import Adw, GLib, Gtk, Pango
 from .. import pipewire, softfx
 from ..i18n import _
 from .live import Live, Volume
-from .pages import MIC_ICONS, SPEAKER_ICONS, Page
+from .pages import MIC_ICONS, SPEAKER_ICONS, Page, group
+from .widgets import plain_row
 
 
 class Row:
@@ -50,6 +51,7 @@ class Row:
         self.title.set_tooltip_text(name)
         self.detail.set_label(detail)
         self.detail.set_visible(bool(detail))
+        self.vol.player = node.player
         self.vol.show(node.id, node.volume, node.muted, started)
         dim = 0.5 if self.vol.mute.get_active() else 1
         for w in (self.icon_box, self.title, self.detail, self.vol.scale, self.vol.value):
@@ -93,6 +95,35 @@ class Section:
         self.empty.set_visible(not nodes)
 
 
+class IdleSection:
+    """Tarjetas que Ubuntu tiene apagadas porque no detecta nada enchufado."""
+
+    def __init__(self, page):
+        self.page, self.shown, self.rows = page, None, []
+        self.group = page.add(group(_("Tarjetas apagadas"), _(
+            "Ubuntu las reconoce, pero no detecta nada enchufado y las deja sin salida ni entrada. "
+            "Al enchufar algo se encienden solas. Si las enciendes a mano, dura hasta que cierres la sesión.")))
+        self.group.set_visible(False)
+
+    def show(self, idle):
+        keys = [(d.id, d.name, d.profile) for d in idle]
+        if keys == self.shown:
+            return
+        self.shown = keys
+        for r in self.rows:
+            self.group.remove(r)
+        self.rows = []
+        for d in idle:
+            row = plain_row(d.name)
+            if d.profile is not None:
+                b = Gtk.Button(label=_("Encender"), valign=Gtk.Align.CENTER)
+                b.connect("clicked", lambda _b, d=d: self.page.app.wake_device(d))
+                row.add_suffix(b)
+            self.group.add(row)
+            self.rows.append(row)
+        self.group.set_visible(bool(idle))
+
+
 class Mezclador(Live, Page):
     icon = "ae5-mixer-symbolic"
     title = _("Mezclador")
@@ -107,6 +138,7 @@ class Mezclador(Live, Page):
                             SPEAKER_ICONS, "Audio/Sink")
         self.ins = Section(self, _("Entradas"), "audio-input-microphone-symbolic", _("PipeWire no muestra ninguna"),
                            MIC_ICONS, "Audio/Source")
+        self.idle = IdleSection(self)
         self.add(Adw.PreferencesGroup(description=_(
             "Los programas que usan la tarjeta directamente por ALSA no salen aquí: se ven en Diagnóstico, "
             "en «Otros programas».")))
@@ -119,10 +151,11 @@ class Mezclador(Live, Page):
         return pipewire.mixer()
 
     def live_show(self, data, started):
-        apps, outs, ins, d_out, d_in = data
+        apps, outs, ins, d_out, d_in, idle = data
         self.apps.show(apps, None, started)
         self.outs.show(outs, d_out, started)
         self.ins.show(ins, d_in, started)
+        self.idle.show(idle)
 
     def muted(self):
         """Tras silenciar: el botón de estado y la línea cambian de aspecto."""

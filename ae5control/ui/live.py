@@ -20,6 +20,7 @@ class Volume:
 
     def __init__(self, mute_icons=None, width=300, on_mute=None):
         self.node = None
+        self.player = None       # programa al que pedirle el volumen (pipewire.PLAYERS)
         self.icons = mute_icons
         self.on_mute = on_mute
         self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
@@ -54,14 +55,14 @@ class Volume:
             return
         self._touched = time.monotonic()
         # wpctl es un programa aparte: como mucho uno cada 60 ms mientras se arrastra.
-        self._pending = (self.node, v)
+        self._pending = (self.node, v, self.player)
         if not self._timer:
             self._timer = GLib.timeout_add(60, self._flush)
 
     def _flush(self):
         self._timer = 0
-        node, v = self._pending
-        pipewire.set_volume(node, v / 100)
+        node, v, player = self._pending
+        pipewire.set_volume(node, v / 100, player)
         return False
 
     def _mute_changed(self, *_a):

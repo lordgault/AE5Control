@@ -104,6 +104,11 @@ class Page:
         self.widget.add(head)
         self.build()
 
+    @classmethod
+    def wanted(cls, app):
+        """False si la página no tiene sentido con esta tarjeta: no se enseña."""
+        return True
+
     def set_width(self, width):
         if self.clamp:
             self.clamp.set_maximum_size(width)

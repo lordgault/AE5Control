@@ -184,7 +184,7 @@ class Mezclador(unittest.TestCase):
             {"type": "PipeWire:Interface:Metadata",
              "metadata": [{"key": "default.audio.sink", "value": {"name": "ae5"}}]},
         ]
-        apps, outs, ins, d_out, d_in = self.read(objs)
+        apps, outs, ins, d_out, d_in, _idle = self.read(objs)
         self.assertEqual([(a.description, a.detail) for a in apps], [("Firefox", "YouTube")])
         self.assertEqual([o.id for o in outs], [50, 52])
         self.assertEqual((outs[0].volume, outs[0].muted, outs[0].detail), (0.5, True, "Estéreo"))
@@ -192,7 +192,7 @@ class Mezclador(unittest.TestCase):
         self.assertEqual((d_out, d_in), (50, None))
 
     def test_sin_datos(self):
-        self.assertEqual(self.read([]), ([], [], [], None, None))
+        self.assertEqual(self.read([]), ([], [], [], None, None, []))
         self.assertEqual(pipewire._node_volume({}), (None, False))
         empty = {"params": {"Props": [{"mute": True, "channelVolumes": []}]}}
         self.assertEqual(pipewire._node_volume(empty), (1.0, True))

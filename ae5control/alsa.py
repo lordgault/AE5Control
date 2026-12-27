@@ -7,6 +7,7 @@ cada vez. Solo usa la API pública de alsa-lib (snd_ctl_*).
 
 import ctypes
 import ctypes.util
+import os
 
 IFACE_CARD = 0
 IFACE_MIXER = 2
@@ -14,6 +15,7 @@ IFACE_MIXER = 2
 TYPE_BOOLEAN = 1
 TYPE_INTEGER = 2
 TYPE_ENUMERATED = 3
+TYPE_BYTES = 4
 
 
 class AlsaError(Exception):
@@ -61,6 +63,8 @@ def _load_lib():
         "snd_ctl_elem_value_set_boolean": (None, [vp, ctypes.c_uint, ctypes.c_long]),
         "snd_ctl_elem_value_get_integer": (ctypes.c_long, [vp, ctypes.c_uint]),
         "snd_ctl_elem_value_set_integer": (None, [vp, ctypes.c_uint, ctypes.c_long]),
+        "snd_ctl_elem_value_get_byte": (ctypes.c_ubyte, [vp, ctypes.c_uint]),
+        "snd_ctl_elem_value_set_byte": (None, [vp, ctypes.c_uint, ctypes.c_ubyte]),
         "snd_ctl_elem_value_get_enumerated": (ctypes.c_uint, [vp, ctypes.c_uint]),
         "snd_ctl_elem_value_set_enumerated": (None, [vp, ctypes.c_uint, ctypes.c_uint]),
     }
@@ -209,6 +213,8 @@ class Mixer:
                 elif ci.type == TYPE_ENUMERATED:
                     k = L.snd_ctl_elem_value_get_enumerated(val, ch)
                     out.append(ci.items[k] if k < len(ci.items) else k)
+                elif ci.type == TYPE_BYTES:
+                    out.append(int(L.snd_ctl_elem_value_get_byte(val, ch)))
                 else:
                     out.append(None)
             return out
@@ -235,6 +241,22 @@ class Mixer:
                     L.snd_ctl_elem_value_set_enumerated(val, ch, k)
                 else:
                     raise AlsaError(f"Tipo de control no soportado: {name}")
+            self._check(L.snd_ctl_elem_write(self._h, val), f"escribir {name}")
+        finally:
+            L.snd_ctl_elem_value_free(val)
+
+    def set_bytes(self, name, data):
+        """Escribe un control de bytes (las luces LED), entero."""
+        ci = self.info(name)
+        if ci.type != TYPE_BYTES or len(data) != ci.count:
+            raise AlsaError(f"{name}: se esperaban {ci.count} bytes")
+        L = lib()
+        val = ctypes.c_void_p()
+        L.snd_ctl_elem_value_malloc(ctypes.byref(val))
+        try:
+            L.snd_ctl_elem_value_set_numid(val, ci.numid)
+            for i, b in enumerate(data):
+                L.snd_ctl_elem_value_set_byte(val, i, b)
             self._check(L.snd_ctl_elem_write(self._h, val), f"escribir {name}")
         finally:
             L.snd_ctl_elem_value_free(val)
@@ -323,13 +345,17 @@ class FakeMixer:
         spec["Mic Jack"] = (B, 1, True)
         spec["Line Out Front Jack"] = (B, 1, False)
         spec["Line Out CLFE Jack"] = (B, 1, False)
+        if os.environ.get("AE5_SIMULAR_LUCES") == "1":     # como en el kernel 7.5
+            spec["AE-5 LED Strip"] = (TYPE_BYTES, 300, [0] * 300)
+            spec["AE-5 LED Strip Count"] = (I, 1, 10, 1, 100)
+            spec["AE-5 On-Card LEDs"] = (TYPE_BYTES, 15, [0] * 15)
         self._setup(spec)
 
     def _setup(self, spec):
         self._infos, self._vals = {}, {}
         for n, (name, s) in enumerate(spec.items(), start=1):
             t, count, value = s[0], s[1], s[2]
-            ci = ControlInfo(name, n, IFACE_CARD if name.endswith(" Jack") else IFACE_MIXER, t, count,
+            ci = ControlInfo(name, n, IFACE_CARD if name.endswith(" Jack") or " LED" in name else IFACE_MIXER, t, count,
                              writable=not name.endswith(" Jack"))
             if t == TYPE_INTEGER:
                 ci.min, ci.max = s[3], s[4]
@@ -354,7 +380,14 @@ class FakeMixer:
         return self._vals[name]
 
     def get_all(self, name):
+        if self._infos[name].type == TYPE_BYTES:
+            return list(self._vals[name])
         return [self._vals[name]] * self._infos[name].count
+
+    def set_bytes(self, name, data):
+        if self._infos[name].type != TYPE_BYTES or len(data) != self._infos[name].count:
+            raise AlsaError(f"{name}: tamaño distinto")
+        self._vals[name] = list(data)
 
     def set(self, name, value):
         ci = self._infos[name]

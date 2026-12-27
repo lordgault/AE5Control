@@ -12,13 +12,14 @@ from .. import __version__, card as C, config, profiles, system  # noqa: E402
 from .pages import (Inicio, Salidas, Efectos, Ecualizador, EfectosSoftware, Microfono, Perfiles,  # noqa: E402
                     Diagnostico, Controles, Ajustes, page_width)
 from .mixer import Mezclador  # noqa: E402
+from .leds import Luces  # noqa: E402
 from .wizard import Asistente  # noqa: E402
 from ..i18n import _  # noqa: E402
 
 NAV = [
     (_("AUDIO"), None),
     ("inicio", Inicio), ("mezclador", Mezclador), ("salidas", Salidas), ("efectos", Efectos), ("eq", Ecualizador), ("softfx", EfectosSoftware),
-    ("mic", Microfono), ("perfiles", Perfiles), ("controles", Controles),
+    ("mic", Microfono), ("perfiles", Perfiles), ("controles", Controles), ("luces", Luces),
     (_("SISTEMA"), None),
     ("diag", Diagnostico), ("asistente", Asistente), ("ajustes", Ajustes),
 ]
@@ -161,6 +162,8 @@ class App(Adw.Application):
                 lb.connect("row-activated", self._nav)
                 side.append(lb)
                 continue
+            if not cls.wanted(self):
+                continue
             page = cls(self)
             self.pages[key] = page
             self.stack.add_named(page.widget, key)
@@ -243,10 +246,15 @@ class App(Adw.Application):
             box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
         idle = pipewire.idle_devices()
         if idle:
-            box.append(Gtk.Label(label=_("Sin salida ni entrada activas (actívalas en Configuración → Sonido):"),
-                                 xalign=0, wrap=True, max_width_chars=50, css_classes=["dim-label", "caption"]))
-            for name in idle:
-                box.append(Gtk.Label(label="· " + name, xalign=0, css_classes=["dim-label"]))
+            box.append(Gtk.Label(label=_("Apagadas, sin nada enchufado"), xalign=0, css_classes=["heading"]))
+            for d in idle:
+                line = Gtk.Box(spacing=12)
+                line.append(Gtk.Label(label=d.name, xalign=0, hexpand=True, css_classes=["dim-label"]))
+                if d.profile is not None:
+                    b = Gtk.Button(label=_("Encender"))
+                    b.connect("clicked", lambda _b, d=d: self.wake_device(d))
+                    line.append(b)
+                box.append(line)
             box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
         box.append(Gtk.Label(label=_("La tarjeta elegida pasa a ser la de Ubuntu. Las opciones propias de la AE-5\n"
                                    "siguen en sus páginas; con las demás tarjetas, los efectos están en «Efectos por software»."),
@@ -270,6 +278,21 @@ class App(Adw.Application):
         else:
             self.toast(_("No se pudo cambiar la tarjeta."))
         self.refresh_all()
+
+    def wake_device(self, idle):
+        """Enciende una tarjeta que Ubuntu tenía apagada, para poder elegirla."""
+        from .. import pipewire
+        self.dev_pop.popdown()
+        if not pipewire.wake_device(idle):
+            self.toast(_("No se pudo encender la tarjeta."))
+            return
+
+        def check():     # PipeWire tarda un momento en crear la salida
+            still = any(d.id == idle.id for d in pipewire.idle_devices())
+            self.toast(_("No se pudo encender la tarjeta.") if still else _("{name}: encendida.").format(name=idle.name))
+            self.refresh_all()
+            return False
+        GLib.timeout_add(1000, check)
 
     def toast(self, text):
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=4))

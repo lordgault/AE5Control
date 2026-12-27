@@ -143,7 +143,7 @@ class TarjetaSinSalida(unittest.TestCase):
         ]
         with mock.patch.object(system, "simulated", return_value=False), \
              mock.patch.object(system, "run", return_value=(0, json.dumps(dump), "")):
-            self.assertEqual(pipewire.idle_devices(), ["Starship/Matisse HD Audio Controller"])
+            self.assertEqual([d.name for d in pipewire.idle_devices()], ["Starship/Matisse HD Audio Controller"])
 
 
 if __name__ == "__main__":

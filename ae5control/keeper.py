@@ -25,7 +25,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-from . import config, infx, pipewire, profiles, softfx, spdif, system
+from . import config, infx, lights, pipewire, profiles, softfx, spdif, system
 from .card import Card, OUTPUT_SELECT, AUTO_DETECT, FRONT_SW, MIC_BOOST, outputs_ok
 from .i18n import _
 
@@ -259,6 +259,8 @@ class Keeper:
             self.card.set(MIC_BOOST, cfg["keeper_mic_boost"])
         log(_("Inicio: ajustes de salida aplicados; opciones de sonido: ") + load_startup(self.card, cfg, self.pending) + ".")
         self.card.refresh_mic_boost()
+        if lights.restore(self.card, cfg):
+            log(_("Luces LED puestas como las dejaste."))
         if cfg.get("startup_window") and self.first_start:
             open_window()
         self.first_start = False

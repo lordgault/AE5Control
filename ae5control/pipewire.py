@@ -155,13 +155,30 @@ def get_volume(node_id):
     return float(m.group(1)), "MUTED" in out
 
 
-def set_volume(node_id, value):
+# Programas cuya barra de volumen no sigue a PipeWire, pero sí al volumen que se les
+# pide por MPRIS (el control de reproductores de Linux). Al pedírselo, Spotify cambia
+# también el de PipeWire (medido con la 1.2.95: diagnostico/tarjetas_spotify_2.txt).
+PLAYERS = {"Spotify": "org.mpris.MediaPlayer2.spotify"}
+
+
+def _set_player_volume(player, value):
+    code, _o, _e = system.run(["busctl", "--user", "set-property", player, "/org/mpris/MediaPlayer2",
+                               "org.mpris.MediaPlayer2.Player", "Volume", "d", f"{value:.2f}"], timeout=3)
+    return code == 0
+
+
+def set_volume(node_id, value, player=None):
+    """`player` es el nombre MPRIS del programa, si está en PLAYERS. Se cambia también
+    PipeWire: si el programa no responde, o ya creía tener ese valor, no lo haría él."""
     if system.simulated():
         _sim_vol[node_id] = value
         return True
     if node_id is None:
         return False
-    code, _, _ = system.run(["wpctl", "set-volume", str(node_id), f"{max(0.0, min(1.0, value)):.2f}"])
+    value = max(0.0, min(1.0, value))
+    if player:
+        _set_player_volume(player, value)
+    code, _, _ = system.run(["wpctl", "set-volume", str(node_id), f"{value:.2f}"])
     return code == 0
 
 
@@ -235,6 +252,7 @@ def _label(props):
 
 class Node:
     volume, muted = None, False
+    player = None     # nombre MPRIS, en los programas de PLAYERS
     detail = ""       # qué suena, en un programa; el perfil, en una tarjeta (solo en mixer)
 
     def __init__(self, nid, name, description, card=None):
@@ -271,7 +289,7 @@ def nodes(media_class, objs=None):
         objs, _err = dump()
     key = "default.audio.sink" if media_class == "Audio/Sink" else "default.audio.source"
     default_name = ""
-    dev_card = {}
+    dev_card, board = {}, {}
     for o in objs:
         info = o.get("info") or {}
         props = info.get("props") or {}
@@ -281,6 +299,8 @@ def nodes(media_class, objs=None):
                     default_name = m["value"].get("name", "")
         if o.get("type") == "PipeWire:Interface:Device":
             dev_card[o.get("id")] = card_of(props)
+            if _on_board(props):
+                board[o.get("id")] = _device_name(props)
     from . import softfx
     result, default_id = [], None
     if default_name == softfx.NODE_NAME:   # el filtro de efectos es la salida: cuenta como la tarjeta a la que manda el sonido
@@ -294,8 +314,10 @@ def nodes(media_class, objs=None):
         card = card_of(props)
         if card is None:
             card = dev_card.get(props.get("device.id"))
-        n = Node(o.get("id"), props.get("node.name", ""),
-                 _label(props), card)
+        label = _label(props)
+        if props.get("device.id") in board:
+            label = f"{board[props['device.id']]} {props.get('device.profile.description', '')}".strip()
+        n = Node(o.get("id"), props.get("node.name", ""), label, card)
         result.append(n)
         if n.name == default_name:
             default_id = n.id
@@ -313,6 +335,7 @@ _SIM_STREAMS = [("Firefox", "YouTube"), ("VLC media player", "Película.mkv"), (
 def _app_node(o, info, props):
     n = Node(o.get("id"), props.get("node.name", ""),
              props.get("application.name") or props.get("node.description") or props.get("node.name", "?"))
+    n.player = PLAYERS.get(n.description)
     n.detail = props.get("media.name", "")
     if n.detail == n.description:
         n.detail = ""
@@ -322,7 +345,8 @@ def _app_node(o, info, props):
 
 def mixer():
     """Todo lo del Mezclador con una sola lectura: (programas, salidas,
-    entradas, id de la salida predeterminada, id de la entrada predeterminada)."""
+    entradas, id de la salida predeterminada, id de la entrada predeterminada,
+    tarjetas apagadas)."""
     from . import softfx
     if system.simulated():
         apps = []
@@ -335,7 +359,7 @@ def mixer():
             n.detail = next((d for d in ("Estéreo analógico", "Mono") if n.description.endswith(d)), "")
         for n in apps + outs + ins:
             n.volume, n.muted = _sim_vol.get(n.id, 1.0), n.id in _sim_muted
-        return apps, outs, ins, _sim_default["Audio/Sink"], _sim_default["Audio/Source"]
+        return apps, outs, ins, _sim_default["Audio/Sink"], _sim_default["Audio/Source"], idle_devices()
     objs, _err = dump()
     outs, d_out = nodes("Audio/Sink", objs)
     ins, d_in = nodes("Audio/Source", objs)
@@ -359,7 +383,7 @@ def mixer():
                 and props.get("node.name") != softfx.NODE_NAME + "_out":
             apps.append(_app_node(o, info, props))
     apps.sort(key=lambda n: (n.description.casefold(), n.id))
-    return apps, outs, ins, d_out, d_in
+    return apps, outs, ins, d_out, d_in, idle_devices(objs)
 
 
 def set_default_node(media_class, node_id):
@@ -369,25 +393,70 @@ def set_default_node(media_class, node_id):
     return set_default(node_id)
 
 
-def idle_devices():
+class Idle:
+    """Una tarjeta apagada: PipeWire la conoce, pero no le ha puesto salida ni entrada."""
+
+    def __init__(self, did, name, profile):
+        self.id = did
+        self.name = name
+        self.profile = profile     # número del perfil que la enciende, o None
+
+
+_sim_idle = [Idle(53, _("Placa madre") + " (Realtek ALC887-VD)", 1)]
+
+
+def _on_board(props):
+    """La tarjeta de la placa madre: PCI con un códec de Realtek."""
+    return props.get("device.bus") == "pci" and props.get("alsa.mixer_name", "").startswith("Realtek")
+
+
+def _device_name(props):
+    """Nombre de una tarjeta. La de la placa madre sale en PipeWire con el nombre
+    del chipset («Starship/Matisse HD Audio Controller»), que no dice nada."""
+    if _on_board(props):
+        return _("Placa madre") + f" ({props['alsa.mixer_name']})"
+    return short_description(props.get("device.description") or props.get("device.name", "?"))
+
+
+def _best_profile(params):
+    """El perfil con más prioridad que da sonido analógico. WirePlumber no lo pone
+    solo si no detecta nada enchufado, pero se puede elegir."""
+    found = [p for p in params.get("EnumProfile") or [] if "analog" in p.get("name", "")]
+    return max(found, key=lambda p: p.get("priority", 0)).get("index") if found else None
+
+
+def idle_devices(objs=None):
     """Tarjetas que PipeWire conoce pero que no tienen ninguna salida ni
     entrada (perfil «Apagado»; WirePlumber lo elige, por ejemplo, si no hay
-    nada enchufado). GNOME las muestra igualmente en Configuración → Sonido.
-    Devuelve una lista de nombres. Comprobado en el equipo del usuario el
-    21-12-2026 con la tarjeta integrada de la placa (diagnostico/wpctl_integrada.txt)."""
+    nada enchufado). Visto en el equipo del usuario con la tarjeta de la placa
+    madre (diagnostico/tarjetas_spotify_1.txt). Devuelve una lista de Idle."""
     if system.simulated():
-        return ["Starship/Matisse HD Audio Controller"]
-    objs, _err = dump()
+        return list(_sim_idle)
+    if objs is None:
+        objs, _err = dump()
     used = set()
     devices = []
     for o in objs:
-        props = (o.get("info") or {}).get("props") or {}
+        info = o.get("info") or {}
+        props = info.get("props") or {}
         if o.get("type") == "PipeWire:Interface:Node" and props.get("media.class") in ("Audio/Sink", "Audio/Source"):
             try:
                 used.add(int(props.get("device.id")))
             except (TypeError, ValueError):
                 pass
         elif o.get("type") == "PipeWire:Interface:Device" and props.get("media.class") == "Audio/Device":
-            devices.append((o.get("id"), short_description(props.get("device.description")
-                                                           or props.get("device.name", "?"))))
-    return [name for did, name in devices if did not in used]
+            devices.append(Idle(o.get("id"), _device_name(props), _best_profile(info.get("params") or {})))
+    return [d for d in devices if d.id not in used]
+
+
+def wake_device(idle):
+    """Enciende una tarjeta apagada. `save: false`: WirePlumber no lo recuerda, y la
+    tarjeta vuelve a depender de lo que haya enchufado en el próximo inicio."""
+    if idle.profile is None:
+        return False
+    if system.simulated():
+        _sim_idle.clear()
+        return True
+    code, _o, _e = system.run(["pw-cli", "set-param", str(idle.id), "Profile",
+                               '{ "index": %d, "save": false }' % idle.profile])
+    return code == 0
