@@ -10,18 +10,19 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 
 > ⚠️ **Hecho con IA.** El código, el icono y la documentación de AE-5 Control los ha escrito Claude, una IA de Anthropic, siguiendo las indicaciones de Patrick, autor del proyecto, que lo ha dirigido y probado en su PC. Revísalo antes de usarlo, como con cualquier programa.
 
-> 🧪 **Versión beta (0.8.26).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares Razer Kraken X Lite conectados a la tarjeta con sus dos minijacks (salida y micrófono). También se usaron unos auriculares USB Razer Barracuda X, para comprobar los efectos por software en otra tarjeta. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, ecualizador banda a banda, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, que la salida óptica se activa y se apaga sin dejar mudos los auriculares, y que cambiar los efectos del micrófono sin que suene nada, o cargar «Lo último que dejé» al iniciar sesión, ya no hace silbar la tarjeta, que con el ahorro de energía del audio apagado no vuelve el sonido metálico (también tras reiniciar), que la ganancia del micrófono se mantiene al cambiar de perfil, que la barra de volumen sigue a la bandeja, los efectos de voz del micrófono (reducción de ruido, enfoque de voz, volumen inteligente y cambio de voz) con el botón «Probar», que de momento son **experimentales**, el aviso de programas que usan la AE-5 por ALSA, la marca del perfil en el menú de la bandeja, los perfiles predeterminados, que el sonido y el micrófono vuelven solos al desenchufar y enchufar, y las tomas traseras de auriculares y de altavoces (esta, con los Kraken X Lite enchufados en ella; con altavoces de verdad no se ha probado, pero se da por buena así). **Sin probar todavía:** la salida óptica con un receptor (ver más abajo) y el paquete Flatpak instalado.
+> 🧪 **Versión beta (0.9.0).** Probada en un PC con Ubuntu 26.04, GNOME, PipeWire 1.6 y kernel 7.0 con una AE-5 Plus y unos auriculares Razer Kraken X Lite conectados a la tarjeta con sus dos minijacks (salida y micrófono). También se usaron unos auriculares USB Razer Barracuda X, para comprobar los efectos por software en otra tarjeta. Comprobado en ese equipo: arranque y lectura de la tarjeta, asistente, icono y menú de la bandeja, inicio con la sesión, efectos de la AE-5, ecualizador banda a banda, efectos por software con los auriculares USB, perfiles de la AE-5 y por tarjeta, cambio de tarjeta con música sonando, que la salida óptica se activa y se apaga sin dejar mudos los auriculares, y que cambiar los efectos del micrófono sin que suene nada, o cargar «Lo último que dejé» al iniciar sesión, ya no hace silbar la tarjeta, que con el ahorro de energía del audio apagado no vuelve el sonido metálico (también tras reiniciar), que la ganancia del micrófono se mantiene al cambiar de perfil, que la barra de volumen sigue a la bandeja, los efectos de voz del micrófono (reducción de ruido, enfoque de voz, volumen inteligente y cambio de voz) con el botón «Probar», que de momento son **experimentales**, el aviso de programas que usan la AE-5 por ALSA, la marca del perfil en el menú de la bandeja, los perfiles predeterminados, que el sonido y el micrófono vuelven solos al desenchufar y enchufar, y las tomas traseras de auriculares y de altavoces (esta, con los Kraken X Lite enchufados en ella; con altavoces de verdad no se ha probado, pero se da por buena así). En la 0.9 se han comprobado además encender la tarjeta de la placa madre desde el Mezclador, que la barra de volumen de Spotify sigue al Mezclador y que el contenido se adapta al ancho de la ventana. **Sin probar todavía:** las luces LED, la salida óptica con un receptor (ver más abajo) y el paquete Flatpak instalado.
 
 ## Qué hace
 
 | Página | Contenido |
 |---|---|
 | Inicio | Estado de la tarjeta (modelo del driver, firmware, salida principal «Front», ajustes de salida), volumen de salida y entrada, perfiles rápidos de la AE-5 y de cada tarjeta |
-| Mezclador | Volumen y silencio de cada programa, salida y entrada de sonido, y cuál se usa por defecto |
+| Mezclador | Volumen y silencio de cada programa, salida y entrada de sonido, y cuál se usa por defecto. Las tarjetas apagadas por no tener nada enchufado salen aparte, con un botón para encenderlas |
 | Salidas | Auriculares o altavoces, detección automática, ganancia de auriculares, filtro del DAC, canales y graves de los altavoces, y salida óptica (estéreo digital, Dolby Digital 5.1 y paso directo de AC3 y DTS) |
 | Efectos | Surround, Crystalizer, Dialog Plus, Smart Volume y X-Bass (los procesa el DSP de la tarjeta) |
 | Ecualizador | 10 bandas del DSP (−24 a +24 dB), con la curva dibujada, y presets de fábrica |
 | Efectos por software | Para las demás tarjetas: graves, voces, claridad, amplitud estéreo, volumen igualado y ecualizador de 10 bandas, con perfiles propios de cada tarjeta |
+| Iluminación | Luces LED de la tarjeta y de la tira: encender, color y brillo. Solo sale si el kernel las controla (ver «Luces LED») |
 | Micrófono | Fuente, ganancia (Mic Boost), «What U Hear», efectos de voz y botón «Probar» (graba 5 s y lo reproduce) |
 | Perfiles | Diez predeterminados por temas (videojuegos, música, cine y noche) y los tuyos: guardar, activar, exportar e importar. Los efectos de voz y la ganancia del micrófono no se guardan en ellos: siguen como los dejes |
 | Otras tarjetas | Controles de cualquier otra tarjeta de sonido del equipo (interruptores, volúmenes y listas) |
@@ -36,7 +37,7 @@ Centro de control para la tarjeta de sonido **Creative Sound BlasterX AE-5 Plus*
 - **Idiomas:** español e inglés. Por defecto, el del sistema; se cambia en Ajustes.
 - **Bandeja del sistema:** con «Iniciar con el sistema» activado, al iniciar sesión aparece un icono con: Abrir AE-5 Control, Salida de sonido, Entrada (micrófono), Perfiles, Auriculares/Altavoces, Efectos activados y Salir. En GNOME el icono lo muestra la extensión «Ubuntu AppIndicators», que Ubuntu trae activada.
 - **Al iniciar sesión** carga lo que elijas: nada, lo último que dejaste o un perfil, y muestra solo el icono o también la ventana.
-- La ventana recuerda su tamaño.
+- La ventana recuerda su tamaño, y el contenido se adapta a su ancho.
 - **OBS Studio y otros programas:** usa en ellos la AE-5 por PulseAudio o PipeWire, no por ALSA. Una fuente «Dispositivo de captura de audio (ALSA)» de OBS sobre la AE-5 se pelea con PipeWire por la tarjeta y puede hacer que OBS se cuelgue al cerrar; Diagnóstico → «Otros programas» lo avisa. En OBS, cámbiala por «Captura de entrada de audio (PulseAudio)».
 
 ### Salida óptica: Dolby Digital y DTS (sin probar con receptor)
@@ -93,9 +94,14 @@ El ajuste afecta a todas las tarjetas que usan ese driver, como la integrada en 
 
 **Si prefieres dejar el ahorro encendido,** AE-5 Control solo mantiene una precaución: reproduce silencio mientras cambia el interruptor general de los efectos del micrófono, para que la tarjeta no se quede silbando. La voz metálica no la evita. Hasta la 0.8.20 había más precauciones, pero no siempre bastaban; se quitaron en la 0.8.25. En las versiones 0.8.10 y 0.8.15 dábamos otras causas, como «Grabar lo que suena»; con el ahorro apagado, ese interruptor no dio problemas.
 
+### Luces LED (sin probar en una tarjeta)
+
+La página «Iluminación» depende del kernel. Desde el 7.4, el driver controla la tira de LED conectada a la tarjeta. Las cinco luces de la propia tarjeta están en el código del 7.5, que sigue en desarrollo (consultado el 27-12-2026). Con un kernel anterior, como el 7.0 de Ubuntu 26.04, la página no aparece.
+
+El driver solo pone colores fijos, sin animaciones. Hemos hecho la página con el código del driver y una tarjeta simulada: si tienes un kernel que controle las luces, cuéntanos en [un aviso](https://github.com/lordgault/AE5Control/issues) si te funcionan.
+
 ### Lo que no hace (todavía)
 
-- **Luces LED:** el kernel 7.0 no tiene controles para ellas.
 - **Panel frontal de la caja:** no funciona con el driver actual.
 - Dolby Digital Live, DTS Connect y Scout Mode de Creative: no existen en el driver de Linux. El Dolby Digital 5.1 se hace por software (ver «Salida óptica»).
 
@@ -106,7 +112,7 @@ Descarga el paquete de la [última versión](https://github.com/lordgault/AE5Con
 ### .deb (Ubuntu, Debian y derivadas)
 
 ```
-sudo apt install ./ae5-control_0.8.26-beta_all.deb
+sudo apt install ./ae5-control_0.9.0-beta_all.deb
 ```
 
 Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarlo: `sudo apt remove ae5-control`. Si actualizas desde la 0.1 y el guardián sigue en marcha, ciérralo antes con `pkill -f "ae5-control --keeper"` o reinicia la sesión.
@@ -114,8 +120,8 @@ Después abre «AE-5 Control» desde el menú de aplicaciones. Para desinstalarl
 ### AppImage
 
 ```
-chmod +x AE-5_Control-0.8.26-beta-x86_64.AppImage
-./AE-5_Control-0.8.26-beta-x86_64.AppImage
+chmod +x AE-5_Control-0.9.0-beta-x86_64.AppImage
+./AE-5_Control-0.9.0-beta-x86_64.AppImage
 ```
 
 Es una AppImage ligera: usa el Python 3, GTK 4 y libadwaita del sistema, que tienen que estar instalados (en Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
@@ -126,7 +132,7 @@ GitHub lo construye y lo añade a cada versión unos minutos después de publica
 
 ```
 flatpak install --user flathub org.gnome.Platform//51
-flatpak install --user ./AE-5_Control-0.8.26-beta-x86_64.flatpak
+flatpak install --user ./AE-5_Control-0.9.0-beta-x86_64.flatpak
 ```
 
 Dentro de Flatpak, los arreglos que piden contraseña se lanzan en el sistema con `flatpak-spawn --host`.
@@ -138,8 +144,8 @@ Python 3.10 o posterior, PyGObject, GTK 4, libadwaita 1.5 o posterior, alsa-lib,
 ## Construir
 
 ```
-sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.8.26~beta_all.deb
-sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.8.26-beta-x86_64.AppImage
+sh packaging/deb/build-deb.sh                                   # → dist/ae5-control_0.9.0~beta_all.deb
+sh packaging/appimage/build-appimage.sh /ruta/a/appimagetool    # → dist/AE-5_Control-0.9.0-beta-x86_64.AppImage
 flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.lordgault.AE5Control.yml
 ```
 
@@ -174,13 +180,13 @@ Control center for the **Creative Sound BlasterX AE-5 Plus** sound card on Linux
 
 > ⚠️ **Made with AI.** The code, icon and documentation of AE-5 Control were written by Claude, an AI by Anthropic, following the directions of Patrick, the project's author, who guided it and tested it on his PC. Review it before use, as with any program.
 
-> 🧪 **Beta version (0.8.26).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and a Razer Kraken X Lite headset plugged into the card with its two mini jacks (output and microphone). Razer Barracuda X USB headphones were also used, to check the software effects on another card. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, the equalizer band by band, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, turning the optical output on and off without leaving the headphones silent, and that changing the microphone effects while nothing plays, or loading "The last settings I used" at login, no longer makes the card whistle, that with audio power saving off the metallic sound does not come back (also after a restart), that the microphone gain stays the same when switching profiles, that the volume slider follows the tray, the microphone voice effects (noise reduction, voice focus, smart volume and voice change) with the "Test" button, which are **experimental** for now, the warning about programs that use the AE-5 through ALSA, the profile mark in the tray menu, the built-in profiles, that sound and microphone come back on their own after unplugging and plugging in, and the rear headphone and speaker jacks (the latter with the Kraken X Lite plugged into it; not tried with real speakers, but taken as working). **Not tested yet:** the optical output with a receiver (see below) and the installed Flatpak.
+> 🧪 **Beta version (0.9.0).** Tested on a PC with Ubuntu 26.04, GNOME, PipeWire 1.6 and kernel 7.0 with an AE-5 Plus and a Razer Kraken X Lite headset plugged into the card with its two mini jacks (output and microphone). Razer Barracuda X USB headphones were also used, to check the software effects on another card. Checked on that PC: startup and card reading, the assistant, tray icon and menu, start with the session, the AE-5 effects, the equalizer band by band, software effects on the USB headphones, AE-5 and per-card profiles, switching cards while music plays, turning the optical output on and off without leaving the headphones silent, and that changing the microphone effects while nothing plays, or loading "The last settings I used" at login, no longer makes the card whistle, that with audio power saving off the metallic sound does not come back (also after a restart), that the microphone gain stays the same when switching profiles, that the volume slider follows the tray, the microphone voice effects (noise reduction, voice focus, smart volume and voice change) with the "Test" button, which are **experimental** for now, the warning about programs that use the AE-5 through ALSA, the profile mark in the tray menu, the built-in profiles, that sound and microphone come back on their own after unplugging and plugging in, and the rear headphone and speaker jacks (the latter with the Kraken X Lite plugged into it; not tried with real speakers, but taken as working). Also checked in 0.9: turning on the motherboard's sound card from the Mixer, Spotify's own volume bar following the Mixer, and the content adapting to the window width. **Not tested yet:** the LED lights, the optical output with a receiver (see below) and the installed Flatpak.
 
 The interface is in **English and Spanish** (system language by default; change it in Settings).
 
 ### What it does
 
-- **Pages:** Home (card status, volume, quick profiles), Mixer (volume and mute of each program, output and input, and which one is the default), Outputs (headphones or speakers, auto-detect, headphone gain, DAC filter, speaker channels), Effects (Surround, Crystalizer, Dialog Plus, Smart Volume, X-Bass, processed by the card's DSP), Equalizer (10 DSP bands, −24 to +24 dB, with the curve drawn, and factory presets), Software effects (for other cards: bass, voices, clarity, stereo width, volume leveling and a 10-band equalizer, made with PipeWire filters; similar to the AE-5's but not Creative's algorithms, and they use some CPU), Microphone (with a "Test" button that records 5 s and plays it back), Profiles (ten built-in ones by theme, plus your own; the voice effects and the microphone gain are not stored in them: they stay as you leave them), Other cards (controls of any other sound card), Diagnostics (what is plugged into each jack, report, undo of every change, and a warning about programs that use the AE-5 through ALSA bypassing PipeWire), a first-run assistant and Settings (start with the session, language).
+- **Pages:** Home (card status, volume, quick profiles), Mixer (volume and mute of each program, output and input, and which one is the default; cards that are off because nothing is plugged in are listed apart, with a button to turn them on), Outputs (headphones or speakers, auto-detect, headphone gain, DAC filter, speaker channels), Effects (Surround, Crystalizer, Dialog Plus, Smart Volume, X-Bass, processed by the card's DSP), Equalizer (10 DSP bands, −24 to +24 dB, with the curve drawn, and factory presets), Software effects (for other cards: bass, voices, clarity, stereo width, volume leveling and a 10-band equalizer, made with PipeWire filters; similar to the AE-5's but not Creative's algorithms, and they use some CPU), Lighting (LED lights; only shown if the kernel controls them, see "LED lights"), Microphone (with a "Test" button that records 5 s and plays it back), Profiles (ten built-in ones by theme, plus your own; the voice effects and the microphone gain are not stored in them: they stay as you leave them), Other cards (controls of any other sound card), Diagnostics (what is plugged into each jack, report, undo of every change, and a warning about programs that use the AE-5 through ALSA bypassing PipeWire), a first-run assistant and Settings (start with the session, language).
 - **Device choice:** the top button, next to the sidebar, lets you pick the output and the input device separately. With software effects on, choosing another card sends the sound through them; the player does not stop when you switch.
 - **Built-in profiles:** Games, Shooters, Rock, Pop, Jazz, Classical, Electronic, Vocal, Movies and Night. The music ones start from the card's presets, with twice the contrast so you can tell them apart. You can change or delete them. If you move something by hand, the profile shows as "modified".
 - **Card jacks:** on the back, headphones go into the jack next to the microphone one, and speakers into the next one. Diagnostics shows where the card detects something.
@@ -225,9 +231,14 @@ The setting affects every card that uses that driver, such as the one built into
 
 **If you prefer to keep power saving on,** AE-5 Control keeps only one precaution: it plays silence while it changes the main switch of the microphone effects, so the card is not left whistling. It does not prevent the metallic voice. Up to 0.8.20 there were more precautions, but they were not always enough; they were removed in 0.8.25. In versions 0.8.10 and 0.8.15 we gave other causes, such as "Record what you hear"; with power saving off, that switch caused no trouble.
 
+### LED lights (not tested on a card)
+
+The "Lighting" page depends on the kernel. Since 7.4, the driver controls the LED strip connected to the card. The five lights on the card itself are in the code of 7.5, still in development (checked on 2026-12-27). With an older kernel, such as Ubuntu 26.04's 7.0, the page is not shown.
+
+The driver only sets fixed colors, with no animations. We built the page from the driver's code and a simulated card: if your kernel controls the lights, tell us in [an issue](https://github.com/lordgault/AE5Control/issues) whether they work for you.
+
 ### Not supported (yet)
 
-- **LED lighting:** kernel 7.0 has no controls for it.
 - **Front panel of the case:** does not work with the current driver.
 - Creative's Dolby Digital Live, DTS Connect and Scout Mode: not in the Linux driver. Dolby Digital 5.1 is done in software (see "Optical output").
 
@@ -235,9 +246,9 @@ The setting affects every card that uses that driver, such as the one built into
 
 Download a package from the [latest release](https://github.com/lordgault/AE5Control/releases/latest).
 
-- **.deb:** `sudo apt install ./ae5-control_0.8.26-beta_all.deb` — remove with `sudo apt remove ae5-control`.
-- **AppImage:** `chmod +x AE-5_Control-0.8.26-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
-- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.8.26-beta-x86_64.flatpak`.
+- **.deb:** `sudo apt install ./ae5-control_0.9.0-beta_all.deb` — remove with `sudo apt remove ae5-control`.
+- **AppImage:** `chmod +x AE-5_Control-0.9.0-beta-x86_64.AppImage` and run it. It is a light AppImage: it uses the system's Python 3, GTK 4 and libadwaita (on Ubuntu: `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
+- **Flatpak:** built by GitHub and added to each release a few minutes after it is published. **Not tested installed.** It needs the GNOME 51 runtime from Flathub: `flatpak install --user flathub org.gnome.Platform//51`, then `flatpak install --user ./AE-5_Control-0.9.0-beta-x86_64.flatpak`.
 
 Requirements: Python 3.10+, PyGObject, GTK 4, libadwaita 1.5+, alsa-lib, PipeWire and WirePlumber.
 

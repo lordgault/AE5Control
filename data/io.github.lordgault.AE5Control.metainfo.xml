@@ -53,6 +53,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.9.0-beta" date="2026-12-27" type="development">
+      <description>
+        <p>New Lighting page for the LED lights, shown only if the kernel controls them (7.4 or later; not tested on a card). The Mixer lists the sound cards that are off because nothing is plugged in, with a button to turn them on. Spotify's own volume bar follows the Mixer. The content adapts to the window width. No more shading around the profiles when the pointer passes over them.</p>
+        <p xml:lang="es">Página nueva «Iluminación» para las luces LED, que solo sale si el kernel las controla (7.4 o posterior; sin probar en una tarjeta). El Mezclador enseña las tarjetas de sonido apagadas por no tener nada enchufado, con un botón para encenderlas. La barra de volumen de Spotify sigue al Mezclador. El contenido se adapta al ancho de la ventana. Ya no sale un sombreado alrededor de los perfiles al pasar el puntero.</p>
+      </description>
+    </release>
     <release version="0.8.26-beta" date="2026-12-25" type="development">
       <description>
         <p>Security fixes. Updating is recommended.</p>
