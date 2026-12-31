@@ -53,6 +53,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.0.0" date="2026-12-31">
+      <description>
+        <p>First stable version. Effects and equalizer stay the same after suspending the computer. Switching profiles no longer cuts the sound, except for a very short cut in Games and Movies. The app shows the full model of the card. The equalizer marks the curve of the current profile. Settings changed just before shutting down are kept. Software effects come back after plugging the USB headphones in again. The assistant asks for the password only once. Several fixes in the Flatpak.</p>
+        <p xml:lang="es">Primera versión estable. Los efectos y el ecualizador siguen igual tras suspender el ordenador. Cambiar de perfil ya no corta el sonido, salvo un corte muy corto en Juegos y Cine. El programa muestra el modelo completo de la tarjeta. El ecualizador marca la curva del perfil puesto. Los cambios hechos justo antes de apagar se conservan. Los efectos por software vuelven al enchufar otra vez los auriculares USB. El asistente pide la contraseña una sola vez. Varios arreglos en el Flatpak.</p>
+      </description>
+    </release>
     <release version="0.9.0-beta" date="2026-12-27" type="development">
       <description>
         <p>New Lighting page for the LED lights, shown only if the kernel controls them (7.4 or later; not tested on a card). The Mixer lists the sound cards that are off because nothing is plugged in, with a button to turn them on. Spotify's own volume bar follows the Mixer. The content adapts to the window width. No more shading around the profiles when the pointer passes over them.</p>
