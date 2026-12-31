@@ -9,6 +9,7 @@ sigue al sistema) y se aplica al volver a abrir el programa.
 
 import gettext
 import os
+import re
 from pathlib import Path
 
 DOMAIN = "ae5-control"
@@ -58,5 +59,18 @@ os.environ["LANGUAGE"] = LANG
 _t = gettext.translation(DOMAIN, str(LOCALEDIR), languages=[LANG], fallback=True)
 
 
+_GENERIC = re.compile(r"AE-5(?! Control| Plus|:| LED|-)")
+_model = None
+
+
 def _(text):
-    return _t.gettext(text)
+    """El texto en el idioma elegido. Los del código dicen «AE-5»; en la pantalla
+    sale el modelo de la tarjeta que hay en el equipo («AE-5 Plus»)."""
+    global _model
+    text = _t.gettext(text)
+    if "AE-5" not in text:
+        return text
+    if _model is None:
+        from . import system
+        _model = system.card_model()
+    return _GENERIC.sub(_model, text)

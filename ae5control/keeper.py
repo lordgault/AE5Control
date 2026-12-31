@@ -12,12 +12,16 @@ Arranca con la sesión. Hace tres cosas:
    salida «Auriculares / …», que silencia la toma trasera (Registro, Entrada 107).
 3. Cada 10 segundos guarda el estado de los controles de sonido, para poder
    recuperarlo en el próximo inicio («lo último que dejé»).
+   También al terminar, para no perder lo último que se cambió.
+4. Al volver de una suspensión, vuelve a mandar los ajustes a la tarjeta: el
+   driver la deja con los niveles de fábrica (card.py, Card.resend).
 Además pone el icono en la bandeja con su menú.
 """
 
 import fcntl
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -25,7 +29,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-from . import config, infx, lights, pipewire, profiles, softfx, spdif, system
+from . import __version__, config, infx, lights, pipewire, profiles, softfx, spdif, system
 from .card import Card, OUTPUT_SELECT, AUTO_DETECT, FRONT_SW, MIC_BOOST, outputs_ok
 from .i18n import _
 
@@ -38,6 +42,32 @@ def lock_path():
     return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "ae5-control-keeper.lock")
 
 
+def socket_path():
+    """Por aquí se le pide al guardián que termine. En Flatpak la ventana y el
+    guardián están en espacios aislados distintos y el PID no sirve."""
+    return lock_path()[:-len("lock")] + "sock"
+
+
+def session_path():
+    """Marca de que en esta sesión ya se cargaron las opciones de inicio."""
+    return lock_path()[:-len("lock")] + "sesion"
+
+
+def _session_id():
+    return os.environ.get("XDG_SESSION_ID") or "sesion"
+
+
+def session_started():
+    """True si otro guardián ya puso las opciones de inicio en esta sesión: al
+    reiniciarlo no hay que volver a cargarlas encima de lo que se haya cambiado."""
+    if not os.environ.get("XDG_RUNTIME_DIR"):
+        return False
+    try:
+        return Path(session_path()).read_text() == _session_id()
+    except OSError:
+        return False
+
+
 def _lock():
     f = open(lock_path(), "a+")
     try:
@@ -47,13 +77,14 @@ def _lock():
         return None
     f.seek(0)
     f.truncate()
-    f.write(str(os.getpid()))
+    f.write(f"{os.getpid()}\n{__version__}")
     f.flush()
     return f
 
 
-def running_pid():
-    """PID del guardián si está en marcha, o None."""
+def running():
+    """(PID, versión) del guardián si está en marcha, o None. Hasta la 0.9 no
+    apuntaba la versión: sale vacía."""
     try:
         f = open(lock_path(), "a+")
     except OSError:
@@ -64,22 +95,46 @@ def running_pid():
         return None            # nadie lo tenía: no está en marcha
     except OSError:
         f.seek(0)
+        lines = f.read().split("\n") + [""]
         try:
-            return int(f.read().strip() or 0) or None
+            return int(lines[0]), lines[1].strip()
         except ValueError:
             return None
     finally:
         f.close()
 
 
-def stop():
-    import signal
+def running_pid():
+    """PID del guardián si está en marcha, o None. En Flatpak es el de su propio
+    espacio aislado: solo dice que está."""
+    info = running()
+    return info[0] if info else None
+
+
+def stop(wait=3.0):
+    """Pide al guardián que termine y espera a que lo haga. True si ya no está."""
     pid = running_pid()
-    if pid:
-        try:
+    if not pid:
+        return True
+    try:
+        with socket.socket(socket.AF_UNIX) as c:
+            c.settimeout(1)
+            c.connect(socket_path())
+            c.sendall(b"salir\n")
+    except OSError:
+        if system.packaging() == "flatpak":     # ese PID podría ser el de este mismo proceso
+            return False
+        import signal
+        try:                   # uno de la 0.9 o anterior, que no atiende el socket
             os.kill(pid, signal.SIGTERM)
         except OSError:
             pass
+    end = time.monotonic() + wait
+    while running_pid():
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.05)
+    return True
 
 
 def log(msg):
@@ -88,6 +143,14 @@ def log(msg):
 
 def last_state_file():
     return config.config_dir() / "ultimo_estado.json"
+
+
+def _last_state():
+    try:
+        data = json.loads(last_state_file().read_text())
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def apply_outputs(card, cfg):
@@ -112,10 +175,7 @@ def load_startup(card, cfg, pending=None):
         except (OSError, ValueError):
             return _("no se encuentra el perfil «{name}»").format(name=name)
         # Los efectos de voz no van en los perfiles: se reponen como se dejaron.
-        try:
-            last = json.loads(last_state_file().read_text())
-        except (OSError, ValueError):
-            last = {}
+        last = _last_state()
         for n in profiles.NOT_IN_PROFILES:
             v = last.get(n)
             if v is not None and not card.set(n, v) and n == infx.NAME:
@@ -123,9 +183,13 @@ def load_startup(card, cfg, pending=None):
         cfg["active_profile"] = name
         config.save(cfg)
         return _("perfil «{name}»").format(name=name) + (_(" ({n} controles fallaron)").format(n=len(failed)) if failed else "")
-    try:
-        data = json.loads(last_state_file().read_text())
-    except (OSError, ValueError):
+    return load_last(card, pending)
+
+
+def load_last(card, pending):
+    """Pone «lo último que se dejó». Devuelve un texto."""
+    data = _last_state()
+    if not data:
         return _("no hay estado guardado todavía")
     for n, v in data.items():
         if v is not None and not card.set(n, v) and n == infx.NAME:
@@ -134,6 +198,10 @@ def load_startup(card, cfg, pending=None):
 
 
 def open_window():
+    if system.packaging() == "flatpak":     # con su propio espacio aislado: si no, se cerraría con el guardián
+        subprocess.Popen(system.host_cmd(["flatpak", "run", system.APP_ID]), start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
     if system.packaging() == "appimage":
         subprocess.Popen([os.environ["APPIMAGE"]], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -168,10 +236,21 @@ class Keeper:
         self.menu_sig = None
         self.jacks = None           # tomas enchufadas en la última pasada
         self.route_tries = 0
+        self.loaded = False         # opciones de inicio ya puestas por este guardián
+        self.asleep = system.suspended_seconds()
+        self.listener = None
         self.loop = GLib.MainLoop()
 
     # ----- tarjeta -----
     def step(self):
+        slept = system.suspended_seconds()
+        if slept - self.asleep > 1:
+            GLib.timeout_add_seconds(3, self._after_sleep)     # dejar que el driver y PipeWire terminen
+        self.asleep = slept
+        if self.card is not None and self.card.ok and not self.card.alive():
+            log(_("La tarjeta ha dejado de responder: se vuelve a abrir."))
+            self.card.close()
+            self.last_snapshot = None      # hasta reponerlos, los valores de la tarjeta no son los del usuario
         if self.card is None or not self.card.ok:
             self.card = Card()
             if not self.card.ok:
@@ -215,16 +294,35 @@ class Keeper:
             self.tick += 1
             if self.tick * INTERVAL >= SNAPSHOT_EVERY and not self.pending:
                 self.tick = 0
-                snap = profiles.capture(self.card)
-                if snap != self.last_snapshot:
-                    last_state_file().write_text(json.dumps(snap, indent=2, ensure_ascii=False))
-                    self.last_snapshot = snap
-                    if self.tray:
-                        self.tray.refresh_menu()
+                if self._save_state() and self.tray:
+                    self.tray.refresh_menu()
         except Exception as e:  # la tarjeta puede desaparecer al suspender
             log(f"Error: {e}")
             self.card = None
+            self.last_snapshot = None
         return True
+
+    def _save_state(self):
+        """Guarda «lo último que dejé» si ha cambiado. Antes de reponer los
+        ajustes de inicio no se guarda nada, y un control que no se ha podido
+        leer se queda con el valor que tenía."""
+        if self.last_snapshot is None or self.pending or self.card is None or not self.card.ok:
+            return False
+        read = {n: v for n, v in profiles.capture(self.card).items() if v is not None}
+        snap = {**self.last_snapshot, **read}
+        if snap == self.last_snapshot:
+            return False
+        config.write_text(last_state_file(), json.dumps(snap, indent=2, ensure_ascii=False))
+        self.last_snapshot = snap
+        return True
+
+    def _after_sleep(self):
+        if self.card is not None and self.card.alive() and self.last_snapshot is not None:
+            failed = self.card.resend()
+            lights.restore(self.card, config.load())
+            log(_("El ordenador ha estado suspendido: ajustes de sonido mandados otra vez a la tarjeta.")
+                + (_(" ({n} controles fallaron)").format(n=len(failed)) if failed else ""))
+        return False
 
     ROUTE_TRIES = 5
 
@@ -252,19 +350,37 @@ class Keeper:
             apply_outputs(self.card, cfg)
         return False
 
+    def _load_sound(self, cfg):
+        """Las opciones de sonido al empezar. Devuelve un texto para el registro."""
+        if self.loaded:        # la tarjeta ha desaparecido y ha vuelto: como estaba, no como al iniciar sesión
+            return load_last(self.card, self.pending)
+        self.loaded = True
+        if session_started():
+            return _("sin cambios (la sesión ya estaba iniciada)")
+        text = load_startup(self.card, cfg, self.pending)
+        if os.environ.get("XDG_RUNTIME_DIR"):
+            try:
+                Path(session_path()).write_text(_session_id())
+            except OSError:
+                pass
+        return text
+
     def _initial(self):
+        if self.card is None or not self.card.ok:
+            return False
         cfg = config.load()
         apply_outputs(self.card, cfg)
         if cfg.get("keeper_mic_boost"):
             self.card.set(MIC_BOOST, cfg["keeper_mic_boost"])
-        log(_("Inicio: ajustes de salida aplicados; opciones de sonido: ") + load_startup(self.card, cfg, self.pending) + ".")
+        log(_("Inicio: ajustes de salida aplicados; opciones de sonido: ") + self._load_sound(cfg) + ".")
         self.card.refresh_mic_boost()
         if lights.restore(self.card, cfg):
             log(_("Luces LED puestas como las dejaste."))
         if cfg.get("startup_window") and self.first_start:
             open_window()
         self.first_start = False
-        self.last_snapshot = profiles.capture(self.card)
+        self.last_snapshot = {}
+        self._save_state()
         if self.tray:
             self.tray.refresh_menu()
         return False
@@ -366,8 +482,44 @@ class Keeper:
         else:   # con otra tarjeta, el mismo interruptor enciende o apaga los efectos por software
             softfx.set_enabled(not softfx.settings()["enabled"], self.card.index if self.card and self.card.ok else None)
 
+    # ----- parar -----
+    def _listen(self):
+        path = socket_path()
+        try:
+            Path(path).unlink(missing_ok=True)     # el de un guardián que no terminó bien; el cerrojo ya es nuestro
+            self.listener = socket.socket(socket.AF_UNIX)
+            self.listener.bind(path)
+            os.chmod(path, 0o600)
+            self.listener.listen(2)
+            self.listener.setblocking(False)
+        except OSError as e:
+            log(f"Error: {e}")
+            return
+        GLib.unix_fd_add_full(GLib.PRIORITY_DEFAULT, self.listener.fileno(), GLib.IOCondition.IN, self._asked)
+
+    def _asked(self, *_a):
+        try:
+            c, _addr = self.listener.accept()
+            with c:
+                c.settimeout(0.5)
+                if c.recv(16).strip() == b"salir":
+                    self.loop.quit()
+        except OSError:
+            pass
+        return True
+
+    def _finish(self):
+        try:
+            self._save_state()
+        except Exception as e:
+            log(f"Error: {e}")
+        if self.listener:
+            self.listener.close()
+            Path(socket_path()).unlink(missing_ok=True)
+
     def run(self):
         cfg = config.load()
+        self._listen()
         self.step()
         if cfg.get("tray", True):
             from .tray import Tray
@@ -378,6 +530,7 @@ class Keeper:
         import signal
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: (self.loop.quit(), False)[1])
         self.loop.run()
+        self._finish()
 
 
 def main():

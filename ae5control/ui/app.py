@@ -30,6 +30,7 @@ class App(Adw.Application):
         super().__init__(application_id=system.APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.win = None
         self._state = None                            # controles que cambian el estado, para notar cambios de fuera
+        self._next_profile, self._profile_timer = None, 0
         self.soft = None                              # soft_card() de la última lectura
         self.marks = ((None, False), (None, False))   # perfil puesto y si se ha modificado: AE-5, software
 
@@ -62,8 +63,12 @@ class App(Adw.Application):
         self._build()
         self.refresh_all()
         from .. import keeper, fixes
-        if system.KEEPER_AUTOSTART.exists() and not keeper.running_pid():
-            fixes.start_keeper_now()  # p. ej. si se salió desde la bandeja
+        if system.KEEPER_AUTOSTART.exists():
+            fixes.refresh_autostart()
+            running = keeper.running()
+            # El de antes de actualizar sigue con el código antiguo hasta que se reinicia.
+            if running is None or (running[1] != __version__ and keeper.stop()):
+                fixes.start_keeper_now()  # p. ej. si se salió desde la bandeja
         from .. import softfx
         softfx.ensure_running(self.card.index if self.card.ok else None)
         if not config.load().get("first_run_done"):
@@ -306,7 +311,7 @@ class App(Adw.Application):
         nodes, default = pipewire.nodes("Audio/Sink")
         cur = next((n for n in nodes if n.id == default), None)
         if cur is not None and self.card.ok and cur.card == self.card.index:
-            self.pill_out.set_label(_("AE-5 Plus · {mode} (trasera)").format(mode=mode) + "  ▾")
+            self.pill_out.set_label(f"{system.card_model()} · " + _("{mode} (trasera)").format(mode=mode) + "  ▾")
         elif cur is not None:
             self.pill_out.set_label(_("Salida: {name}").format(name=cur.description[:40]) + "  ▾")
         else:
@@ -322,7 +327,7 @@ class App(Adw.Application):
         sim = _(" · SIMULADA") if system.simulated() else ""
         self.statusbar.set_label(
             _("AE-5 Control {v} · tarjeta {idx} · modelo {model} · {pkg} · kernel {kernel}").format(
-                v=__version__, idx=idx, model='ae5' if st.ae5_model else '?', pkg=system.packaging(),
+                v=__version__, idx=idx, model=system.card_model() if st.ae5_model else '?', pkg=system.packaging(),
                 kernel=st.kernel) + sim)
 
     # ----- perfil puesto -----
@@ -377,7 +382,25 @@ class App(Adw.Application):
         self.pages[self.stack.get_visible_child_name()].refresh()
 
     # ----- acciones -----
+    PROFILE_REST = 1000     # ms entre dos perfiles
+
     def apply_profile(self, name):
+        """Pone un perfil. Al pulsar varios muy seguidos se ponen el primero y el
+        último: los de en medio solo añadirían cortes (Registro, Entrada 112)."""
+        self._next_profile = name
+        if self._profile_timer:
+            return
+        self._put_profile()
+        self._profile_timer = GLib.timeout_add(self.PROFILE_REST, self._profile_rested)
+
+    def _profile_rested(self):
+        self._profile_timer = 0
+        if self._next_profile is not None:
+            self.apply_profile(self._next_profile)
+        return False
+
+    def _put_profile(self):
+        name, self._next_profile = self._next_profile, None
         try:
             failed = profiles.apply(self.card, name)
         except (OSError, ValueError):
@@ -427,11 +450,18 @@ class App(Adw.Application):
 
     def undo_fix(self, fx):
         from .. import fixes
-        ok, msg = fx.undo()
-        if ok:
-            fixes.record(fx.id, False)
-        self.toast(msg)
-        self.refresh_all()
+
+        def finish(ok, msg):
+            if ok:
+                fixes.record(fx.id, False)
+            self.toast(msg)
+            self.refresh_all()
+            return False
+        if not fx.needs_root:
+            finish(*fx.undo())
+            return
+        import threading     # la ventana no se para mientras se escribe la contraseña
+        threading.Thread(target=lambda: GLib.idle_add(finish, *fx.undo()), daemon=True).start()
 
     def _about(self, *_a):
         about = Adw.AboutWindow(

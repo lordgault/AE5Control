@@ -787,8 +787,8 @@ msgstr "{name}: turned on."
 
 #: ae5control/ui/app.py:309
 #, python-brace-format
-msgid "AE-5 Plus · {mode} (trasera)"
-msgstr "AE-5 Plus · {mode} (rear)"
+msgid "{mode} (trasera)"
+msgstr "{mode} (rear)"
 
 #: ae5control/ui/app.py:313
 msgid "Elegir tarjeta"
@@ -2362,3 +2362,25 @@ msgid ""
 "AE-5 Control arranca con el sistema. No forman parte de los perfiles. El "
 "driver solo admite colores fijos, sin efectos."
 msgstr "The lights stay the way you leave them: they are set again when you log in, if AE-5 Control starts with the system. They are not part of the profiles. The driver only supports fixed colours, with no effects."
+
+msgid "Esperando la contraseña…"
+msgstr "Waiting for the password…"
+
+#, python-brace-format
+msgid "No se pudo guardar el perfil: {e}"
+msgstr "Could not save the profile: {e}"
+
+msgid "elige una carpeta de este ordenador"
+msgstr "choose a folder on this computer"
+
+msgid "elige un archivo que esté en este ordenador"
+msgstr "choose a file on this computer"
+
+msgid "La tarjeta ha dejado de responder: se vuelve a abrir."
+msgstr "The card stopped responding: opening it again."
+
+msgid "sin cambios (la sesión ya estaba iniciada)"
+msgstr "no changes (the session had already started)"
+
+msgid "El ordenador ha estado suspendido: ajustes de sonido mandados otra vez a la tarjeta."
+msgstr "The computer was suspended: sound settings sent to the card again."

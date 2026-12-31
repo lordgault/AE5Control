@@ -27,6 +27,7 @@ Efectos (todos aproximados: no son los algoritmos de Creative):
 import json
 import math
 import os
+import re
 import signal
 import subprocess
 import time
@@ -54,9 +55,30 @@ DEFAULTS = {
 CH = ("L", "R")
 
 
+def _number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def clean(values):
+    """Quita de unos ajustes leídos de un archivo los que no son del tipo que toca."""
+    out = {}
+    for k, v in values.items():
+        d = DEFAULTS.get(k)
+        if isinstance(d, (bool, str)):
+            good = isinstance(v, type(d))
+        elif isinstance(d, list):
+            good = isinstance(v, list) and all(_number(x) for x in v)
+        else:
+            good = d is not None and _number(v)
+        if good:
+            out[k] = v
+    return out
+
+
 def settings():
     s = dict(DEFAULTS)
-    s.update(config.load().get("softfx") or {})
+    saved = config.load().get("softfx")
+    s.update(clean(saved) if isinstance(saved, dict) else {})
     s["eq"] = (list(s.get("eq") or []) + [0.0] * 10)[:10]
     return s
 
@@ -238,7 +260,20 @@ def pid_path():
 
 # ----- proceso del filtro -----
 
+def _host_pattern():
+    """Para pgrep y pkill -x -f: la orden exacta del filtro, y nada más."""
+    return "pipewire -c " + re.escape(str(conf_path()))
+
+
 def running_pid():
+    """PID del filtro si está en marcha, o None. En Flatpak el filtro corre en el
+    sistema, y la ventana y el guardián, cada uno en su espacio aislado: el PID
+    guardado no les sirve y se le pregunta al sistema."""
+    if system.packaging() == "flatpak":
+        if system.simulated():
+            return None
+        _code, out, _e = system.run(["pgrep", "-x", "-f", _host_pattern()], timeout=10)
+        return int(out.split()[0]) if out.split() else None
     try:
         pid = int(open(pid_path()).read().strip())
         os.kill(pid, 0)
@@ -254,7 +289,10 @@ def stop():
     pid = running_pid()
     if pid:
         try:
-            os.kill(pid, signal.SIGTERM)
+            if system.packaging() == "flatpak":
+                system.run(["pkill", "-x", "-f", _host_pattern()], timeout=10)
+            else:
+                os.kill(pid, signal.SIGTERM)
         except OSError:
             pass
         for _ in range(20):
@@ -275,7 +313,7 @@ def start(s, description):
     if not s.get("target"):
         return False, "no target"
     p = conf_path()
-    p.write_text(conf_text(s, description))
+    config.write_text(p, conf_text(s, description))
     try:
         proc = subprocess.Popen(system.host_cmd(["pipewire", "-c", str(p)]), stdout=subprocess.DEVNULL,
                                 stderr=subprocess.PIPE, start_new_session=True)
@@ -426,16 +464,49 @@ def set_enabled(on, ae5_index):
     return route_to(cur, ae5_index)
 
 
+def connected(target):
+    """True si el filtro está en PipeWire y su salida llega a la tarjeta `target`."""
+    from . import pipewire
+    names, links = {}, []
+    objects = pipewire.dump()[0]
+    if not objects:      # PipeWire no contesta: no se sabe, y no es motivo para reiniciar el filtro
+        return True
+    for o in objects:
+        info = o.get("info") or {}
+        if o.get("type") == "PipeWire:Interface:Node":
+            names[(info.get("props") or {}).get("node.name")] = o.get("id")
+        elif o.get("type") == "PipeWire:Interface:Link":
+            links.append((info.get("output-node-id"), info.get("input-node-id")))
+    return NODE_NAME in names and (names.get(NODE_NAME + "_out"), names.get(target, -1)) in links
+
+
+_cut = 0     # comprobaciones seguidas con el filtro en marcha pero sin tarjeta
+
+
 def ensure_running(ae5_index):
     """Para el guardián: si los efectos están activados y el filtro no corre,
     lo arranca hacia la tarjeta guardada. Devuelve True si lo ha arrancado."""
+    global _cut
     from . import pipewire
     s = settings()
-    if not (s["active"] and s["target"]) or running_pid() or system.simulated():
+    if not (s["active"] and s["target"]) or system.simulated():
         return False
+    running = running_pid()
+    if running and connected(s["target"]):
+        _cut = 0
+        return False
+    if running:
+        # Tras desenchufar y enchufar la tarjeta el filtro no vuelve solo a ella
+        # (node.dont-reconnect). Se espera a la segunda vez, por si está arrancando.
+        _cut += 1
+        if _cut < 2:
+            return False
     nodes, _d = pipewire.nodes("Audio/Sink")
     node = next((n for n in nodes if n.name == s["target"]), None)
     if node is None or _is_ae5(node, ae5_index):
         return False
+    if running:
+        stop()
+        _cut = 0
     ok, _e = route_to(node, ae5_index)
     return ok

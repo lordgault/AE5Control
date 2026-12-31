@@ -53,9 +53,13 @@ def folder():
     return d
 
 
+def _short(text, limit=200):
+    """Recorta un nombre para que quepa en el sistema de archivos (255 bytes con la extensión)."""
+    return text.encode(errors="replace")[:limit].decode(errors="ignore").strip()
+
+
 def _file(name):
-    safe = re.sub(r"[^\w\- ]", "_", name).strip() or "perfil"
-    return folder() / f"{safe}.json"
+    return folder() / f"{_short(re.sub(r'[^\w\- ]', '_', name).strip()) or 'perfil'}.json"
 
 
 def _good_value(name, value):
@@ -109,7 +113,7 @@ def save(card, name):
             fid = None
         if fid:
             data["factory"] = fid
-    _file(name).write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    config.write_text(_file(name), json.dumps(data, indent=2, ensure_ascii=False))
 
 
 def load(name):
@@ -169,7 +173,7 @@ def apply(card, name, everything=False):
             continue
         if not resend and _already(card, n, v):
             continue
-        if not card.set(n, v):
+        if not (card.send if resend else card.set)(n, v):
             failed.append(n)
     card.refresh_mic_boost()   # al cambiar de perfil el micro perdía volumen (Entrada 86)
     return failed
@@ -252,7 +256,11 @@ def import_file(src):
     """Copia un perfil de un archivo. Solo entran los controles que guardaría
     save(); la marca «factory» tampoco, porque lo importado va con los del usuario."""
     data = _read(src)
-    base = name = data.get("name") or src.stem
+    try:
+        str(data.get("name") or src.stem).encode()
+    except UnicodeEncodeError:      # medio carácter: no se podría guardar
+        raise ValueError(_("El archivo no es un perfil de AE-5 Control.")) from None
+    base = name = _short(data.get("name") or src.stem, 180)     # deja sitio para el número
     n = 2
     while exists(name):      # no pisar un perfil que ya está
         name = f"{base} {n}"
@@ -263,7 +271,7 @@ def import_file(src):
         text.encode()
     except UnicodeEncodeError:
         raise ValueError(_("El archivo no es un perfil de AE-5 Control.")) from None
-    _file(name).write_text(text)
+    config.write_text(_file(name), text)
     return name
 
 
@@ -279,7 +287,7 @@ def ensure_default(card):
             ctrls[n] = False
         elif n == "FX: Equalizer Preset Switch":
             ctrls[n] = "Flat"
-    (folder() / "Plano.json").write_text(json.dumps(
+    config.write_text(folder() / "Plano.json", json.dumps(
         {"name": "Plano", "version": 1, "controls": ctrls}, indent=2, ensure_ascii=False))
 
 
@@ -386,7 +394,7 @@ def by_theme():
 
 
 def _write_factory(card, fid, name, ctrls):
-    _file(name).write_text(json.dumps(
+    config.write_text(_file(name), json.dumps(
         {"name": name, "version": 1, "factory": fid, "controls": {n: v for n, v in ctrls.items() if card.has(n)}},
         indent=2, ensure_ascii=False))
 
@@ -436,7 +444,7 @@ SOFTFX_KEYS = ("bass", "voice", "clarity", "width", "leveler", "leveler_level", 
 
 
 def _safe(text):
-    return re.sub(r"[^\w\- .]", "_", text).strip() or "x"
+    return _short(re.sub(r"[^\w\- .]", "_", text).strip()) or "x"
 
 
 def soft_folder(card_name=None):
@@ -447,13 +455,33 @@ def soft_folder(card_name=None):
     return d
 
 
+def _read_soft(path):
+    """Lee un perfil por software y comprueba su forma. ValueError si no vale."""
+    from . import softfx
+    try:
+        with path.open() as f:
+            text = f.read(MAX_SIZE + 1)
+        d = json.loads(text) if len(text) <= MAX_SIZE else None
+    except RecursionError:
+        d = None
+    if not (isinstance(d, dict) and all(isinstance(d.get(k, ""), str) for k in ("name", "card", "card_label"))
+            and isinstance(d.get("softfx"), dict)):
+        raise ValueError(_("El archivo no es un perfil de AE-5 Control."))
+    d["softfx"] = {k: v for k, v in softfx.clean(d["softfx"]).items() if k in SOFTFX_KEYS}
+    return d
+
+
+def soft_exists(name, card_name):
+    return (soft_folder(card_name) / f"{_safe(name)}.json").exists()
+
+
 def soft_list(card_name=None):
     """Perfiles de efectos por software: lista de dicts {name, card, label, path},
     de una tarjeta o de todas, ordenados por tarjeta y nombre."""
     out = []
     for p in sorted(soft_folder().glob("*/*.json")):
         try:
-            d = json.loads(p.read_text())
+            d = _read_soft(p)
         except (OSError, ValueError):
             continue
         if card_name and d.get("card") != card_name:
@@ -496,7 +524,7 @@ def _soft_values(entry):
     if entry.get("flat"):
         values = softfx.DEFAULTS
     else:
-        values = json.loads(entry["path"].read_text()).get("softfx") or {}
+        values = _read_soft(entry["path"])["softfx"]
     return {k: (list(v) if isinstance(v, list) else v) for k, v in values.items() if k in SOFTFX_KEYS}
 
 
@@ -534,7 +562,7 @@ def soft_save(name, card_name, card_label, settings):
     data = {"name": name, "version": 1, "kind": "softfx", "card": card_name, "card_label": card_label,
             "softfx": {k: settings[k] for k in SOFTFX_KEYS}}
     p = soft_folder(card_name) / f"{_safe(name)}.json"
-    p.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    config.write_text(p, json.dumps(data, indent=2, ensure_ascii=False))
     _set_active(card_name, name)
     return p
 

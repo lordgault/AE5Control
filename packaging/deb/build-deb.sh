@@ -9,7 +9,27 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 chmod 755 "$STAGE"
 "$SRC/tools/install.sh" /usr "$STAGE"
-install -d "$STAGE/DEBIAN"
+install -d "$STAGE/DEBIAN" "$STAGE/usr/share/doc/ae5-control"
+DOC="$STAGE/usr/share/doc/ae5-control"
+cat > "$DOC/copyright" <<COPY
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: AE-5 Control
+Source: https://github.com/lordgault/AE5Control
+
+Files: *
+Copyright: 2026 Patrick
+License: GPL-3.0-or-later
+ This program is free software: you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation, either version 3 of the License, or (at your option) any later
+ version.
+ .
+ On Debian systems, the full text of the license is in
+ /usr/share/common-licenses/GPL-3.
+COPY
+printf 'ae5-control (%s) stable; urgency=medium\n\n  * https://github.com/lordgault/AE5Control/releases\n\n -- Patrick <lordgault@users.noreply.github.com>  %s\n' \
+    "$DEBVER" "$(LC_ALL=C date -R)" | gzip -9n > "$DOC/changelog.gz"
+chmod 644 "$DOC/copyright" "$DOC/changelog.gz"
 SIZE="$(du -sk "$STAGE/usr" | cut -f1)"
 cat > "$STAGE/DEBIAN/control" <<CTRL
 Package: ae5-control

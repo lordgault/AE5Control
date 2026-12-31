@@ -35,6 +35,13 @@ EQ_PRESETS = {
 HP_JACK = "Headphone Jack"
 JACKS = (HP_JACK, "Mic Jack", "Line Out Front Jack", "Line Out CLFE Jack")
 AE5_CONTROLS = (HP_GAIN, SOUND_FILTER)
+# Lo que el driver no repone en el chip al volver de una suspensión.
+RESEND = AE5_CONTROLS + tuple(
+    f"FX: {fx} Playback {what}" for fx in ("Surround", "Crystalizer", "Dialog Plus", "Smart Volume", "X-Bass")
+    for what in ("Volume", "Switch")) + (
+    "FX: Smart Volume Setting", "FX: X-Bass Crossover Playback Volume", EQ_ON, EQ_PRESET) + EQ_BANDS + (
+    "FX: Noise Reduction Capture Switch", "FX: Voice Focus Capture Switch", "FX: Mic SVM Capture Switch",
+    "SVM Level Capture Volume", "Wedge Angle Capture Volume", "VoiceFX Capture Switch")
 
 
 def eq_curve(get):
@@ -76,6 +83,25 @@ class Card:
     def has(self, name):
         return self.ok and self.mixer.has(name)
 
+    def alive(self):
+        """False si la tarjeta ya no responde (se ha quitado o el driver la ha
+        vuelto a crear): hay que abrirla de nuevo."""
+        if not self.ok:
+            return False
+        for name in (OUTPUT_SELECT, FRONT_SW):
+            if self.has(name):
+                try:
+                    self.mixer.get(name)
+                    return True
+                except alsa.AlsaError:
+                    return False
+        return True
+
+    def close(self):
+        if self.mixer is not None:
+            self.mixer.close()
+            self.mixer = None
+
     def get(self, name, default=None):
         try:
             return self.mixer.get(name) if self.has(name) else default
@@ -105,8 +131,38 @@ class Card:
             if name == INPUT_SOURCE:
                 self.refresh_mic_boost()
             return True
+        except (alsa.AlsaError, ValueError):     # ValueError: una opción que la lista del driver no tiene
+            return False
+
+    def send(self, name, value):
+        """Como set(), pero el valor llega al chip aunque el driver crea que ya
+        lo tiene. En los controles de nivel (ca0132.c, ca0132_alt_effect_slider_put
+        y los parecidos) el driver no escribe nada si recuerda el mismo valor."""
+        try:
+            ci = self.info_of(name)
+            # Las bandas no: van siempre detrás del preset, que ya las deja a 0, y
+            # escribir una con un preset puesto le quitaría su curva.
+            if ci is not None and ci.type == alsa.TYPE_INTEGER and name not in EQ_BANDS and self.mixer.get(name) == value and ci.min < ci.max:
+                self.mixer.set(name, value - 1 if value > ci.min else value + 1)
         except alsa.AlsaError:
             return False
+        return self.set(name, value)
+
+    def resend(self):
+        """Vuelve a mandar al chip los ajustes de sonido que tiene apuntados el driver.
+
+        Al volver de una suspensión el driver carga otra vez el DSP con los
+        valores de fábrica y solo repone qué efectos están encendidos
+        (ca0132.c, ca0132_init: «the controls will not be reloaded»). Los dos
+        interruptores generales no se tocan: el de reproducción lo repone el
+        driver y el del micro es delicado (infx.py). Devuelve lo que ha fallado."""
+        now = {n: self.get(n) for n in RESEND if self.has(n)}
+        if now.get("VoiceFX Capture Switch") == "Neutral":
+            del now["VoiceFX Capture Switch"]
+        # El preset deja las bandas a 0: van después, con los valores de antes.
+        failed = [n for n, v in now.items() if v is not None and not self.send(n, v)]
+        self.refresh_mic_boost()
+        return failed
 
     PRESET_TRIES = 4
 
@@ -231,6 +287,7 @@ class Status:
         self.kernel = system.kernel()
         self.subsystem = system.pci_subsystem()
         self.model_forced = system.model_forced()
+        self.forced_for_all = system.model_forced_for_all()
         self.firmware = system.firmware_loaded()
         self.ae5_model = card.ok and card.is_ae5_model()
         self.front_on = bool(card.get(FRONT_SW, False))
@@ -292,7 +349,7 @@ class Status:
             _("AE-5 Control · informe"),
             f"Kernel: {self.kernel}",
             _("Empaquetado: {p}").format(p=system.packaging()),
-            _("Tarjeta: {c}").format(c=c.info),
+            _("Tarjeta: {c}").format(c=f"Sound BlasterX {system.card_model()} · {c.info}"),
             _("Subsistema PCI: {s}").format(s=self.subsystem or "?"),
             _("Modelo AE-5 activo: {a} · forzado: {f}").format(a=self.ae5_model, f=self.model_forced),
             _("Firmware: {f}").format(f=self.firmware or _("no encontrado")),

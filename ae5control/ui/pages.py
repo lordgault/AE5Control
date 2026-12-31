@@ -237,7 +237,7 @@ class Inicio(Live, Page):
             if good is not None:
                 v.add_css_class("good" if good else "bad")
 
-        tile(_("Modelo del driver"), st.ae5_model, "AE-5 ✓" if st.ae5_model else _("No es AE-5 ✗"),
+        tile(_("Modelo del driver"), st.ae5_model, f"{system.card_model()} ✓" if st.ae5_model else _("No es AE-5 ✗"),
              _("Controles «AE-5: …» presentes") if st.ae5_model else _("Subsistema {s}").format(s=st.subsystem or '?'))
         tile(_("Firmware / DSP"), bool(st.firmware), (st.firmware or _("No encontrado")), "linux-firmware")
         if st.muted:     # PipeWire apaga «Front» al silenciar: no es una avería
@@ -693,7 +693,11 @@ class Perfiles(Page):
             self._store(name)
 
     def _store(self, name):
-        profiles.save(self.card, name)
+        try:
+            profiles.save(self.card, name)
+        except OSError as e:
+            self.app.toast(_("No se pudo guardar el perfil: {e}").format(e=e.strerror or e))
+            return
         cfg = config.load()
         cfg["active_profile"] = name
         config.save(cfg)
@@ -715,6 +719,8 @@ class Perfiles(Page):
             return
         from pathlib import Path
         try:
+            if not f.get_path():
+                raise OSError(_("elige un archivo que esté en este ordenador"))
             name = profiles.import_file(Path(f.get_path()))
             self.app.toast(_("Perfil «{name}» importado.").format(name=name))
         except (OSError, ValueError) as e:
@@ -731,6 +737,8 @@ class Perfiles(Page):
                 return
             from pathlib import Path
             try:
+                if not f.get_path():
+                    raise OSError(_("elige una carpeta de este ordenador"))
                 profiles.export(name, Path(f.get_path()))
             except OSError as e:
                 self.app.toast(_("No se pudo exportar: {e}").format(e=e))
@@ -807,8 +815,8 @@ class Ajustes(Page):
 
     def _restart_keeper(self):
         from .. import keeper
-        keeper.stop()
-        GLib.timeout_add(600, lambda: (fixes.start_keeper_now(), False)[1])
+        if keeper.stop():
+            fixes.start_keeper_now()
 
     def _autostart_changed(self, *_a):
         if self._st_upd:
@@ -929,7 +937,7 @@ class Diagnostico(Page):
         info = self.card.info or {}
         data = [
             ("Kernel", st.kernel),
-            (_("Tarjeta"), "ALSA {} · {}".format(info.get("index", "?"), info.get("codec", _("no encontrada")))),
+            (_("Tarjeta"), "ALSA {} · {}".format(info.get("index", "?"), f"Creative Sound BlasterX {system.card_model()}" if info else _("no encontrada"))),
             (_("Subsistema PCI"), st.subsystem or "?"),
             (_("Modelo AE-5"), (_("activo") if st.ae5_model else _("NO activo")) + (_(" · forzado") if st.model_forced else _(" · sin forzar"))),
             ("Firmware", st.firmware or _("no encontrado")),
@@ -1153,7 +1161,19 @@ class EfectosSoftware(Page):
         if pc is None:
             self.app.toast(_("Elige antes la tarjeta en el botón de arriba."))
             return
-        profiles.soft_save(name, pc[0], pc[1], self.fx.settings())
+        if profiles.soft_exists(name, pc[0]):
+            self.app.confirm(_("Ya hay un perfil «{name}»").format(name=name),
+                             _("Se cambiará por los valores actuales."), _("Reemplazar"),
+                             lambda: self._store_profile(name, pc))
+        else:
+            self._store_profile(name, pc)
+
+    def _store_profile(self, name, pc):
+        try:
+            profiles.soft_save(name, pc[0], pc[1], self.fx.settings())
+        except OSError as e:
+            self.app.toast(_("No se pudo guardar el perfil: {e}").format(e=e.strerror or e))
+            return
         self.p_entry.set_text("")
         self.app.toast(_("Perfil «{name}» guardado para {card}.").format(name=name, card=pc[1]))
         self.app.refresh_all()
@@ -1191,6 +1211,10 @@ class EfectosSoftware(Page):
         return row
 
     def _overwrite(self, e):
+        self.app.confirm(_("¿Guardar en «{name}» lo que tienes puesto ahora?").format(name=e["name"]),
+                         _("Los valores que tenía el perfil se pierden."), _("Reemplazar"), lambda: self._replace(e))
+
+    def _replace(self, e):
         profiles.soft_save(e["name"], e["card"], e["label"], self.fx.settings())
         self.app.toast(_("Perfil «{name}» actualizado con los valores actuales.").format(name=e["name"]))
         self.app.refresh_all()

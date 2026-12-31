@@ -6,7 +6,9 @@ Cada arreglo sabe si hace falta, cómo aplicarse y cómo deshacerse.
 """
 
 import os
+import re
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -41,6 +43,16 @@ class Fix:
     def undo(self):
         return True, _("Deshecho.")
 
+    def before(self):
+        """Antes de aplicarlo con la contraseña."""
+
+    def after(self):
+        """Después de aplicarlo con la contraseña, si ha ido bien."""
+
+    def applies(self):
+        """False si no hay ninguna tarjeta Creative: los cambios del sistema no servirían."""
+        return not self.needs_root or self.card.ok or bool(self.status.subsystem)
+
 
 class ForceModel(Fix):
     id = "force-model"
@@ -51,7 +63,20 @@ class ForceModel(Fix):
     needs_reboot = True
 
     def needed(self):
-        return not self.status.model_forced
+        if not self.status.model_forced:
+            return True
+        # Forzado con el archivo de la 0.9, que solo vale para la primera tarjeta, y sin efecto en esta.
+        return self.card.ok and not self.status.ae5_model and not self.status.forced_for_all
+
+    @staticmethod
+    def script():
+        return f"umask 022; echo '{system.MODPROBE_LINE.strip()}' > {system.MODPROBE_FILE}"
+
+    @staticmethod
+    def manual_command():
+        return MODPROBE_CMD
+
+    done = _("Creado. Reinicia el ordenador para que surta efecto.")
 
     # En .deb y AppImage, pkexec se lanza directamente; en Flatpak, en el sistema
     # anfitrión con flatpak-spawn --host (decisión del usuario, 19-12-2026).
@@ -61,7 +86,7 @@ class ForceModel(Fix):
         code, _o, err = system.run(["pkexec", "/usr/bin/tee", system.MODPROBE_FILE],
                                   input_text=system.MODPROBE_LINE, timeout=120)
         if code == 0:
-            return True, _("Creado. Reinicia el ordenador para que surta efecto.")
+            return True, self.done
         why = _("Cancelado o sin permiso") if code in (126, 127) else (err.strip() or _("Error {code}").format(code=code))
         return False, _("{why}. También puedes copiar en la terminal: {cmd}").format(why=why, cmd=MODPROBE_CMD)
 
@@ -136,13 +161,19 @@ class NoAlsaRestore(Fix):
         return self.status.ubuntu_restore
 
     @staticmethod
+    def script():
+        return _NO_RESTORE_SCRIPT
+
+    @staticmethod
     def manual_command():
         return f"sudo sh -c '{_NO_RESTORE_SCRIPT}'"
+
+    done = _("Hecho. Desde el próximo arranque Ubuntu no repone los ajustes de las tarjetas.")
 
     def apply(self):
         code, _o, err = system.run(["pkexec", "/bin/sh", "-c", _NO_RESTORE_SCRIPT], timeout=120)
         if code == 0:
-            return True, _("Hecho. Desde el próximo arranque Ubuntu no repone los ajustes de las tarjetas.")
+            return True, self.done
         why = _("Cancelado o sin permiso") if code in (126, 127) else (err.strip() or _("Error {code}").format(code=code))
         return False, _("{why}. También puedes copiar en la terminal: {cmd}").format(why=why, cmd=self.manual_command())
 
@@ -180,17 +211,29 @@ class NoPowerSave(Fix):
         return self.status.power_save is not None and (self.status.power_save != 0 or not self.status.power_fixed)
 
     @staticmethod
+    def script():
+        return _POWER_OFF_SCRIPT
+
+    @staticmethod
     def manual_command():
         return f'sudo sh -c "{_POWER_OFF_SCRIPT}"'
 
+    done = _("Hecho. Vale desde ahora y en cada arranque.")
+
+    def before(self):
+        self.prev = system.power_save()
+
+    def after(self):
+        cfg = config.load()
+        cfg["power_save_prev"] = self.prev
+        config.save(cfg)
+
     def apply(self):
-        prev = system.power_save()
+        self.before()
         code, _o, err = system.run(["pkexec", "/bin/sh", "-c", _POWER_OFF_SCRIPT], timeout=120)
         if code == 0:
-            cfg = config.load()
-            cfg["power_save_prev"] = prev
-            config.save(cfg)
-            return True, _("Hecho. Vale desde ahora y en cada arranque.")
+            self.after()
+            return True, self.done
         why = _("Cancelado o sin permiso") if code in (126, 127) else (err.strip() or _("Error {code}").format(code=code))
         return False, _("{why}. También puedes copiar en la terminal: {cmd}").format(why=why, cmd=self.manual_command())
 
@@ -214,7 +257,26 @@ def keeper_exec():
     return "ae5-control --keeper"
 
 
+def refresh_autostart():
+    """Pone al día la orden del inicio con el sistema: si la AppImage se ha
+    cambiado de nombre o de sitio, el archivo sigue apuntando a la antigua."""
+    if system.simulated() or (system.packaging() == "system" and not shutil.which("ae5-control")):
+        return
+    try:
+        old = system.KEEPER_AUTOSTART.read_text()
+        new = re.sub(r"^Exec=.*$", lambda _m: f"Exec={keeper_exec()}", old, flags=re.M)
+        if new != old:
+            config.write_text(system.KEEPER_AUTOSTART, new)
+    except OSError:
+        pass
+
+
 def start_keeper_now():
+    if system.packaging() == "flatpak":
+        # Con su propio espacio aislado: si no, terminaría al cerrar la ventana que lo lanza.
+        subprocess.Popen(system.host_cmd(shlex.split(keeper_exec())), stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+        return
     if system.packaging() == "appimage":
         # La AppImage se desmonta al cerrar la ventana: el guardián se lanza con su propia copia.
         subprocess.Popen([os.environ["APPIMAGE"], "--keeper"], stdout=subprocess.DEVNULL,
@@ -317,6 +379,28 @@ class Surround90(Fix):
 
 
 ALL = (ForceModel, FrontOn, LineoutRoute, NoAlsaRestore, NoPowerSave, Keeper, MicBoost30, Surround90)
+
+
+def apply_root(items):
+    """Aplica los arreglos que piden contraseña, pidiéndola una sola vez.
+    Devuelve [(arreglo, ok, texto)]. Tarda lo que se tarde en escribirla: no se
+    llama desde el hilo de la ventana."""
+    if len(items) < 2:
+        return [(fx, *fx.apply()) for fx in items]
+    for fx in items:
+        fx.before()
+    script = "\n".join(f"if ( {fx.script()} ); then echo ok:{fx.id}; fi" for fx in items)
+    code, out, err = system.run(["pkexec", "/bin/sh", "-c", script], timeout=300)
+    done = set(out.split())
+    why = _("Cancelado o sin permiso") if code in (126, 127) else (err.strip() or _("Error {code}").format(code=code))
+    result = []
+    for fx in items:
+        ok = f"ok:{fx.id}" in done
+        if ok:
+            fx.after()
+        result.append((fx, ok, fx.done if ok else _("{why}. También puedes copiar en la terminal: {cmd}").format(
+            why=why, cmd=fx.manual_command())))
+    return result
 
 
 def build(card, status):

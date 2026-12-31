@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Asistente de primer arranque: revisa el sistema y propone los arreglos."""
 
+import threading
+
 from gi.repository import Adw, GLib, Gtk
 
 from .. import config, fixes
@@ -45,6 +47,8 @@ class Asistente(Page):
         self.banner_group.set_visible(bool(probs))
         self.banner.set_label("⚠ " + "\n⚠ ".join(probs) if probs else "")
         for fx in fixes.build(self.card, st):
+            if not fx.applies():
+                continue
             needed = fx.needed()
             grp = self.opt_group if fx.optional else self.need_group
             row = Adw.ActionRow(title=fx.title, subtitle=fx.why)
@@ -97,12 +101,29 @@ class Asistente(Page):
         self.app.show_page("inicio")
 
     def _apply(self, *_a):
+        marked = [fx for fx, check in self.items if check.get_active() and check.get_sensitive()]
+        done = [(fx, *fx.apply()) for fx in marked if not fx.needs_root]
+        root = [fx for fx in marked if fx.needs_root]
+        if not root:
+            self._show_result(done)
+            return
+        # En otro hilo: mientras se escribe la contraseña, la ventana sigue respondiendo.
+        self.apply_btn.set_sensitive(False)
+        self.result.set_label(_("Esperando la contraseña…"))
+
+        def work():
+            try:
+                res = fixes.apply_root(root)
+            except Exception as e:
+                res = [(fx, False, str(e)) for fx in root]
+            GLib.idle_add(self._show_result, done + res)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_result(self, done):
+        self.apply_btn.set_sensitive(True)
         lines = []
         reboot = False
-        for fx, check in self.items:
-            if not (check.get_active() and check.get_sensitive()):
-                continue
-            ok, msg = fx.apply()
+        for fx, ok, msg in done:
             if ok:
                 fixes.record(fx.id, True)
                 reboot |= fx.needs_reboot
@@ -114,3 +135,4 @@ class Asistente(Page):
         self._finish()
         self.app.refresh_all()
         self.result.set_label("\n".join(lines))
+        return False

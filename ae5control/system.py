@@ -5,12 +5,16 @@ y cómo lanzar órdenes en el sistema anfitrión."""
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 APP_ID = "io.github.lordgault.AE5Control"
 
 MODPROBE_FILE = "/etc/modprobe.d/ae5-plus.conf"
-MODPROBE_LINE = "options snd-hda-intel model=ae5\n"
+# El driver reparte los valores por orden entre los controladores de sonido del
+# equipo (intel.c, model[dev]): con uno solo, la AE-5 se queda sin él si no es la
+# primera. A los demás codecs ese nombre no les dice nada y siguen igual.
+MODPROBE_LINE = "options snd-hda-intel model=" + ",".join(["ae5"] * 8) + "\n"
 OLD_AUTOSTART = Path.home() / ".config" / "autostart" / "ae5-auriculares.desktop"
 AUTOSTART_DIR = Path.home() / ".config" / "autostart"
 KEEPER_AUTOSTART = AUTOSTART_DIR / f"{APP_ID}.Keeper.desktop"
@@ -65,6 +69,12 @@ def run(args, input_text=None, timeout=20):
     except subprocess.TimeoutExpired:
         from .i18n import _
         return 124, "", _("tiempo agotado")
+
+
+def suspended_seconds():
+    """Segundos que el equipo ha pasado suspendido desde que arrancó. El reloj
+    BOOTTIME cuenta la suspensión y MONOTONIC no."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - time.clock_gettime(time.CLOCK_MONOTONIC)
 
 
 def kernel():
@@ -134,6 +144,37 @@ def pci_subsystem():
         except OSError:
             continue
     return ""
+
+
+# Subsistemas PCI de las tarjetas que el driver trata como AE-5 (ca0132_quirks en ca0132.c).
+MODELS = {"1102:0191": "AE-5 Plus", "1102:0051": "AE-5"}
+
+
+def card_model():
+    """Modelo de la tarjeta: «AE-5 Plus» o «AE-5». El nombre que le da el driver
+    es «AE-5» para las dos, así que se mira el subsistema PCI. En algunos
+    arranques la tarjeta se identifica con el de otra (Registro, 19-12-2026):
+    entonces vale el último que se reconoció."""
+    if simulated():
+        return "AE-5 Plus"
+    from . import config
+    model = MODELS.get(pci_subsystem())
+    try:
+        cfg = config.load()
+        if model is None:
+            return cfg["card_model"] or "AE-5"
+        if cfg["card_model"] != model:
+            cfg["card_model"] = model
+            config.save(cfg)
+    except OSError:
+        pass
+    return model or "AE-5"
+
+
+def model_forced_for_all():
+    """True si el archivo de modprobe es el actual, que vale aunque la AE-5 no
+    sea la primera tarjeta (hasta la 0.9 solo valía para la primera)."""
+    return simulated() or _read(host_path(MODPROBE_FILE)) == MODPROBE_LINE.strip()
 
 
 def model_forced():
