@@ -427,11 +427,14 @@ class Ecualizador(Page):
     def build(self):
         g = self.add(group(_("Ecualizador")))
         self.bind(SwitchRow(self.card, C.EQ_ON, _("Activado"), on_change=lambda *_a: self._show()), g)
-        self.preset = self.bind(ComboRow(self.card, C.EQ_PRESET, _("Preset de fábrica"),
-                                         on_change=lambda *_a: self._show()), g)
+        self.choices = []
+        self.preset = plain_row(_("Preset"), "", combo_row, model=Gtk.StringList())
+        self.preset.set_sensitive(self.card.has(C.EQ_PRESET))
+        self.preset.connect("notify::selected", self._preset_changed)
+        g.add(self.preset)
         flat = Gtk.Button(label=_("Poner a 0 dB"), valign=Gtk.Align.CENTER)
         flat.connect("clicked", self._flat)
-        self.preset.row.add_suffix(flat)
+        self.preset.add_suffix(flat)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, css_classes=["card", "eq-box"])
         self.curve = Curve(self.FREQS)
@@ -471,12 +474,43 @@ class Ecualizador(Page):
             return
         if not self.card.set_eq_band(i, int(round(sc.get_value()))):
             self.app.toast(_("La tarjeta no ha aceptado el cambio."))
-        self.preset.refresh()
         self._show(fit=False)
         # La escala no cambia mientras se arrastra: la barra se movería bajo el ratón.
         if self._fit_timer:
             GLib.source_remove(self._fit_timer)
         self._fit_timer = GLib.timeout_add(400, self._fit)
+
+    def _preset_changed(self, *_a):
+        k = self.preset.get_selected()
+        if self._upd or k >= len(self.choices) or not self.choices[k][0]:
+            return
+        kind, name, _text = self.choices[k]
+        try:
+            ok = profiles.apply_eq(self.card, name) if kind == "profile" else self.card.set(C.EQ_PRESET, name)
+        except (OSError, ValueError):
+            ok = False
+        if not ok:
+            self.app.toast(_("La tarjeta no ha aceptado el cambio."))
+        # Fuera de este aviso: _show puede cambiar la lista que se está usando.
+        GLib.idle_add(lambda: (self._show(), False)[1])
+
+    def _show_preset(self):
+        """Marca la opción que suena: la del perfil si trae curva, Flat si no hay
+        ninguna, o «Personalizado» si se han movido las bandas."""
+        choices = profiles.eq_choices(self.card)
+        found = profiles.eq_choice(self.card, choices)
+        if found is None:
+            choices.append(("", "", _("Personalizado")))
+            found = ("", "")
+        if choices != self.choices:
+            self.choices = choices
+            self.preset.set_model(Gtk.StringList.new([text for _k, _n, text in choices]))
+        self.preset.set_selected([c[:2] for c in choices].index(found))
+
+    def refresh_profiles(self):
+        """La ventana lo llama si cambia el perfil, también desde la bandeja."""
+        if not self._fit_timer and not any(sc.get_state_flags() & Gtk.StateFlags.ACTIVE for sc, _val in self.bands):
+            self.refresh()
 
     def _fit(self):
         if any(sc.get_state_flags() & Gtk.StateFlags.ACTIVE for sc, _val in self.bands):
@@ -501,6 +535,7 @@ class Ecualizador(Page):
             sc.set_range(-limit, limit)
             sc.set_value(v)
             val.set_label(db_text(v))
+        self._show_preset()
         self._upd = False
         self.curve.show(curve, limit)
         self.curve.set_opacity(1 if self.card.get(C.EQ_ON, False) else 0.4)

@@ -180,6 +180,58 @@ def apply(card, name, everything=False):
     return failed
 
 
+def _eq(card, name):
+    """Los controles del ecualizador que trae un perfil y que la tarjeta admite."""
+    return {n: v for n, v in load(name).get("controls", {}).items()
+            if v is not None and (n == EQ_PRESET or n in EQ_BANDS) and _fits(card, n, v)}
+
+
+def eq_choices(card):
+    """Las opciones de «Preset»: [(clase, nombre, texto)]. Flat, los perfiles
+    que traen curva y las curvas de la propia tarjeta."""
+    out = [("card", "Flat", "Flat")]
+    for _theme, _title, items in by_theme():
+        for name, _note in items:
+            try:
+                if any(eq_curve(_eq(card, name).get)):
+                    out.append(("profile", name, name))
+            except (OSError, ValueError):
+                pass
+    ci = card.info_of(EQ_PRESET)
+    return out + [("card", n, _("{name} (tarjeta)").format(name=n)) for n in (ci.items if ci else []) if n != "Flat"]
+
+
+def eq_choice(card, choices):
+    """(clase, nombre) de la opción que suena, o None si la curva no es la de
+    ninguna. Si coinciden varias, va antes la del perfil puesto."""
+    now, preset = card.eq_curve(), card.get(EQ_PRESET, "Flat")
+    if not any(now):
+        return "card", "Flat"
+    active = config.load().get("active_profile", "")
+    names = [n for kind, n, _text in choices if kind == "profile"]
+    if active not in names:
+        active = ""
+    # Con una curva de la tarjeta puesta, solo cuenta el perfil puesto.
+    for name in sorted(names, key=lambda n: n != active) if preset == "Flat" else filter(None, [active]):
+        try:
+            if eq_curve(_eq(card, name).get) == now:
+                return "profile", name
+        except (OSError, ValueError):
+            pass
+    return ("card", preset) if preset != "Flat" else None
+
+
+def apply_eq(card, name):
+    """Pone solo la curva de un perfil, sin tocar los efectos. False si algo falla."""
+    ctrls = _eq(card, name)
+    with card.many():
+        ok = card.set(EQ_PRESET, ctrls.get(EQ_PRESET, "Flat"))     # deja las bandas a 0 dB
+        for b in EQ_BANDS:
+            if ctrls.get(b, EQ_ZERO) != EQ_ZERO:
+                ok = card.set(b, ctrls[b]) and ok
+    return ok
+
+
 OUTFX = "Enable OutFX Playback Switch"
 EFFECTS = ("Surround", "Crystalizer", "Dialog Plus", "Smart Volume", "X-Bass")
 

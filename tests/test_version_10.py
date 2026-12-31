@@ -114,6 +114,51 @@ class Suspension(unittest.TestCase):
         k.card.resend.assert_called_once()
 
 
+class PresetDelPerfil(unittest.TestCase):
+    """La lista «Preset» marca la curva del perfil puesto, o Flat si no trae ninguna."""
+
+    def setUp(self):
+        config.save({})
+        self.c = chip_card()
+        profiles.ensure_factory(self.c)
+
+    def put(self, name):
+        self.assertEqual(profiles.apply(self.c, name), [])
+        cfg = config.load()
+        cfg["active_profile"] = name
+        config.save(cfg)
+        return self.now()
+
+    def now(self):
+        return profiles.eq_choice(self.c, profiles.eq_choices(self.c))
+
+    def test_perfiles(self):
+        for name, ctrls in profiles.factory_profiles().values():
+            self.assertEqual(self.put(name), ("profile", name) if ctrls[C.EQ_ON] else ("card", "Flat"))
+
+    def test_a_mano_y_de_la_tarjeta(self):
+        self.put("Rock")
+        self.c.set_eq_band(0, 9)
+        self.assertIsNone(self.now())
+        self.c.set(C.EQ_PRESET, "Rock")
+        self.assertEqual(self.now(), ("card", "Rock"))
+
+    def test_elegir_la_curva_de_un_perfil(self):
+        self.put("Juegos")
+        before = profiles.capture(self.c)
+        for name in ("Rock", "Jazz"):
+            self.assertTrue(profiles.apply_eq(self.c, name))
+            self.assertEqual(self.now(), ("profile", name))
+        same = [n for n in before if n not in C.EQ_BANDS]
+        self.assertEqual([self.c.get(n) for n in same], [before[n] for n in same])
+
+    def test_dos_perfiles_con_la_misma_curva(self):
+        self.put("Rock")
+        profiles.save(self.c, "Mío")
+        self.assertEqual(self.put("Mío"), ("profile", "Mío"))
+        self.assertEqual(self.put("Rock"), ("profile", "Rock"))
+
+
 class SinCortes(unittest.TestCase):
     """Surround y Dialog Plus se apagan con el nivel a 0, sin tocar su interruptor."""
     SW, VOL = "FX: Surround Playback Switch", "FX: Surround Playback Volume"

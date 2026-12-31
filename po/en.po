@@ -1374,8 +1374,14 @@ msgid "10 bandas en el DSP de la tarjeta, de −24 a +24 dB (rango del driver)."
 msgstr "10 bands on the card's DSP, from −24 to +24 dB (driver range)."
 
 #: ae5control/ui/pages.py:430
-msgid "Preset de fábrica"
-msgstr "Factory preset"
+msgid "Preset"
+msgstr "Preset"
+
+msgid "{name} (tarjeta)"
+msgstr "{name} (card)"
+
+msgid "Personalizado"
+msgstr "Custom"
 
 #: ae5control/ui/pages.py:432 ae5control/ui/pages.py:1108
 msgid "Poner a 0 dB"
