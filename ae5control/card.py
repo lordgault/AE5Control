@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """La tarjeta AE-5: abre sus controles y resume su estado."""
 
+import contextlib
 import time
 
-from . import alsa, infx, system, pipewire
+from . import alsa, config, infx, system, pipewire
 from .i18n import _
 
 # Nombres de controles (los mismos que da `amixer -c N controls`).
@@ -32,6 +33,13 @@ EQ_PRESETS = {
     "Rock": (-1.2, -1.2, 1.1, 2, -1.2, -1.2, 0, 0, 4, 4),
     "Vocal": (-2, -1.2, -1.2, 0, 3.1, 4, 3.1, 0, 0, 1.1),
 }
+# Encender o apagar estos efectos corta el sonido unos 125 ms; cambiar su nivel, no,
+# y a nivel 0 suenan igual que apagados (medido con auriculares, Registro, Entradas
+# 134 y 135). Por eso se apagan dejándolos encendidos a nivel 0. X-Bass también corta
+# (32 ms), pero a nivel 0 quita graves: ese se apaga de verdad.
+SILENT_FX = {f"FX: {fx} Playback {what}": (fx, what) for fx in ("Surround", "Dialog Plus") for what in ("Switch", "Volume")}
+PAUSE = 0.005    # s entre órdenes seguidas: sin ella, a veces el chip se atasca un segundo y corta el sonido
+
 HP_JACK = "Headphone Jack"
 JACKS = (HP_JACK, "Mic Jack", "Line Out Front Jack", "Line Out CLFE Jack")
 AE5_CONTROLS = (HP_GAIN, SOUND_FILTER)
@@ -61,6 +69,7 @@ class Card:
             self.info = next((c for c in system.list_cards() if c["index"] == index), None)
         self.mixer = None
         self.error = ""
+        self.burst = False       # True mientras se mandan muchos controles seguidos
         if not self.info:
             self.error = _("No se encuentra ninguna tarjeta Creative.") if index is None else _("No existe la tarjeta {n}.").format(n=index)
             return
@@ -104,11 +113,62 @@ class Card:
 
     def get(self, name, default=None):
         try:
+            if name in SILENT_FX and self.has(name):
+                on, level = self._silent(SILENT_FX[name][0])
+                return on if SILENT_FX[name][1] == "Switch" else level
             return self.mixer.get(name) if self.has(name) else default
         except alsa.AlsaError:
             return default
 
-    def set(self, name, value):
+    def _silent(self, fx):
+        """(encendido, nivel) de un efecto de SILENT_FX tal como lo ve el usuario."""
+        on, level = (self.mixer.get(f"FX: {fx} Playback {w}") for w in ("Switch", "Volume"))
+        if on and level == 0:
+            kept = config.load()["fx_off"].get(fx)
+            if isinstance(kept, int):
+                return False, kept
+        return on, level
+
+    def _set_silent(self, name, value, force):
+        fx, what = SILENT_FX[name]
+        switch, volume = f"FX: {fx} Playback Switch", f"FX: {fx} Playback Volume"
+        on, level = self._silent(fx)
+        on, level = (bool(value), level) if what == "Switch" else (on, value)
+        cfg = config.load()
+        kept = {k: v for k, v in cfg["fx_off"].items() if k != fx}
+        if not on:
+            kept[fx] = level
+        if kept != cfg["fx_off"]:
+            cfg["fx_off"] = kept
+            config.save(cfg)
+        self._write(volume, level if on else 0, force)
+        if force or not self.mixer.get(switch):
+            self._write(switch, True)
+
+    def _write(self, name, value, force=False):
+        """Escribe un control. Con `force`, el valor llega al chip aunque el
+        driver crea que ya lo tiene: en los niveles (ca0132.c,
+        ca0132_alt_effect_slider_put y los parecidos) no manda nada si recuerda el
+        mismo. Las bandas no: van siempre detrás del preset, que ya las deja a
+        0, y escribir una con un preset puesto le quitaría su curva."""
+        if force and name not in EQ_BANDS:
+            ci = self.mixer.info(name)
+            if ci.type == alsa.TYPE_INTEGER and self.mixer.get(name) == value and ci.min < ci.max:
+                self.mixer.set(name, value - 1 if value > ci.min else value + 1)
+        self.mixer.set(name, value)
+        if self.burst and not system.simulated():
+            time.sleep(PAUSE)
+
+    @contextlib.contextmanager
+    def many(self):
+        """Para mandar muchos controles seguidos: deja una pausa entre ellos."""
+        old, self.burst = self.burst, True
+        try:
+            yield
+        finally:
+            self.burst = old
+
+    def set(self, name, value, force=False):
         if not self.has(name):
             return False
         try:
@@ -124,10 +184,13 @@ class Card:
                 # valor (ca0132.c, equalizer_ctl_put). Se dejan antes a 0 dB:
                 # así, lo que se escriba después en una banda llega al chip.
                 for band in EQ_BANDS:
-                    if self.has(band):
-                        self.mixer.set(band, EQ_ZERO)
+                    if self.has(band) and self.mixer.get(band) != EQ_ZERO:
+                        self._write(band, EQ_ZERO)
                 return self._set_preset(value)
-            self.mixer.set(name, value)
+            if name in SILENT_FX:
+                self._set_silent(name, value, force)
+                return True
+            self._write(name, value, force)
             if name == INPUT_SOURCE:
                 self.refresh_mic_boost()
             return True
@@ -135,18 +198,8 @@ class Card:
             return False
 
     def send(self, name, value):
-        """Como set(), pero el valor llega al chip aunque el driver crea que ya
-        lo tiene. En los controles de nivel (ca0132.c, ca0132_alt_effect_slider_put
-        y los parecidos) el driver no escribe nada si recuerda el mismo valor."""
-        try:
-            ci = self.info_of(name)
-            # Las bandas no: van siempre detrás del preset, que ya las deja a 0, y
-            # escribir una con un preset puesto le quitaría su curva.
-            if ci is not None and ci.type == alsa.TYPE_INTEGER and name not in EQ_BANDS and self.mixer.get(name) == value and ci.min < ci.max:
-                self.mixer.set(name, value - 1 if value > ci.min else value + 1)
-        except alsa.AlsaError:
-            return False
-        return self.set(name, value)
+        """Como set(), pero asegura que el valor llega al chip (ver _write)."""
+        return self.set(name, value, force=True)
 
     def resend(self):
         """Vuelve a mandar al chip los ajustes de sonido que tiene apuntados el driver.
@@ -156,11 +209,24 @@ class Card:
         (ca0132.c, ca0132_init: «the controls will not be reloaded»). Los dos
         interruptores generales no se tocan: el de reproducción lo repone el
         driver y el del micro es delicado (infx.py). Devuelve lo que ha fallado."""
-        now = {n: self.get(n) for n in RESEND if self.has(n)}
-        if now.get("VoiceFX Capture Switch") == "Neutral":
-            del now["VoiceFX Capture Switch"]
-        # El preset deja las bandas a 0: van después, con los valores de antes.
-        failed = [n for n, v in now.items() if v is not None and not self.send(n, v)]
+        failed = []
+        with self.many():
+            try:         # lo que tiene la tarjeta de verdad: en SILENT_FX no es lo que ve el usuario
+                now = {n: self.mixer.get(n) for n in RESEND if self.has(n)}
+            except alsa.AlsaError:
+                return list(RESEND)
+            if now.get("VoiceFX Capture Switch") == "Neutral":
+                del now["VoiceFX Capture Switch"]
+            # El preset deja las bandas a 0: van después, con los valores de antes.
+            for n, v in now.items():
+                try:
+                    if n == EQ_PRESET:
+                        if not self.set(n, v):
+                            failed.append(n)
+                    else:
+                        self._write(n, v, True)
+                except (alsa.AlsaError, ValueError):
+                    failed.append(n)
         self.refresh_mic_boost()
         return failed
 
@@ -296,7 +362,6 @@ class Status:
         self.pw = pipewire.state(card.index) if card.ok else pipewire.PwState()
         # Al silenciar la salida, PipeWire apaga «Front»: no es una avería (Registro, Entrada 102).
         self.muted = self.pw.sink_muted
-        from . import config
         self.outputs_ok = outputs_ok(card, config.load()) if card.ok else False
         self.ubuntu_restore = system.ubuntu_restores_alsa()
         self.power_save = system.power_save()

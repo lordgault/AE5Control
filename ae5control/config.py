@@ -34,6 +34,7 @@ DEFAULTS = {
     "tray": True,                   # icono en la bandeja (lo pone el guardián)
     "startup_window": False,        # al iniciar sesión, abrir también la ventana
     "language": "auto",             # "auto" (el del sistema), "es" o "en"
+    "fx_off": {},                   # efectos apagados con el nivel a 0 y el nivel que tenían (card.SILENT_FX)
     "softfx": {},                   # ajustes de los efectos por software (softfx.py)
     "soft_active": {},              # perfil por software puesto en cada tarjeta
     "lights": {},                   # luces LED: "card" y "strip" (lights.py); vacío, no se tocan

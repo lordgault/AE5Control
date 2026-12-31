@@ -191,9 +191,10 @@ def load_last(card, pending):
     data = _last_state()
     if not data:
         return _("no hay estado guardado todavía")
-    for n, v in data.items():
-        if v is not None and not card.set(n, v) and n == infx.NAME:
-            pending[n] = v
+    with card.many():
+        for n, v in data.items():
+            if v is not None and not card.set(n, v) and n == infx.NAME:
+                pending[n] = v
     return _("lo último que se dejó")
 
 

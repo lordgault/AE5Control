@@ -114,6 +114,68 @@ class Suspension(unittest.TestCase):
         k.card.resend.assert_called_once()
 
 
+class SinCortes(unittest.TestCase):
+    """Surround y Dialog Plus se apagan con el nivel a 0, sin tocar su interruptor."""
+    SW, VOL = "FX: Surround Playback Switch", "FX: Surround Playback Volume"
+
+    def setUp(self):
+        config.save({})
+        self.c = chip_card()
+        self.writes = []
+        real = self.c.mixer.set
+        self.c.mixer.set = lambda n, v: (self.writes.append(n), real(n, v))[1]
+
+    def hw(self):
+        return self.c.mixer.get(self.SW), self.c.mixer.get(self.VOL)
+
+    def seen(self, card=None):
+        card = card or self.c
+        return card.get(self.SW), card.get(self.VOL)
+
+    def test_apagar_y_encender(self):
+        self.c.set(self.VOL, 67)
+        self.c.set(self.SW, False)
+        self.assertEqual((self.seen(), self.hw()), ((False, 67), (True, 0)))
+        self.c.set(self.VOL, 50)                                  # mover la barra estando apagado
+        self.assertEqual((self.seen(), self.hw()), ((False, 50), (True, 0)))
+        other = C.Card()                                          # la ventana y el guardián ven lo mismo
+        other.mixer = self.c.mixer
+        self.assertEqual(self.seen(other), (False, 50))
+        self.c.set(self.SW, True)
+        self.assertEqual((self.seen(), self.hw()), ((True, 50), (True, 50)))
+        self.assertNotIn(self.SW, self.writes)
+
+    def test_nivel_cero_encendido(self):
+        self.c.set(self.VOL, 0)
+        self.assertEqual(self.seen(), (True, 0))
+
+    def test_apagado_por_otro_programa(self):
+        self.c.mixer.set(self.SW, False)
+        self.assertEqual(self.seen(), (False, 40))
+        self.c.set(self.SW, True)
+        self.assertEqual((self.seen(), self.hw()), ((True, 40), (True, 40)))
+
+    def test_todos_los_perfiles(self):
+        profiles.ensure_factory(self.c)
+        self.c.set(self.SW, True)
+        self.c.set("FX: Dialog Plus Playback Switch", True)
+        self.writes.clear()
+        names = [name for name, _ctrls in profiles.factory_profiles().values()]
+        last = None
+        for n in [n for a in names for b in names for n in (a, b)]:
+            if n != last:                 # volver a pulsar el mismo sí los manda otra vez, a propósito
+                self.assertEqual(profiles.apply(self.c, n), [])
+                self.assertTrue(profiles.matches(self.c, n), (last, n))
+            last = n
+        self.assertFalse({self.SW, "FX: Dialog Plus Playback Switch"} & set(self.writes))
+
+    def test_tras_suspender_apagado(self):
+        self.c.set(self.SW, False)
+        self.c.mixer.suspend()
+        self.c.resend()
+        self.assertEqual((self.c.mixer.chip[self.VOL], self.c.mixer.chip[self.SW], self.seen()), (0, True, (False, 40)))
+
+
 class Guardian(unittest.TestCase):
     def setUp(self):
         config.save({})

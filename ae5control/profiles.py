@@ -162,19 +162,20 @@ def apply(card, name, everything=False):
     # Los perfiles guardados antes de la 0.8.10 pueden llevar «Enable InFX»
     # y otros controles que no son de un perfil: se ignoran.
     ctrls = data.get("controls", {})
-    for n, v in ctrls.items():
-        if v is None or not _allowed(n) or not _fits(card, n, v):
-            continue
-        resend = everything or (again and n.startswith(("FX: ", "EQ Band")))
-        if not resend and n == EQ_PRESET and card.get(n) == v == "Flat":
-            # Sin preset por medio basta con las bandas: las que el perfil no lleva, a 0 dB.
-            failed += [b for b in EQ_BANDS if card.get(b, EQ_ZERO) != EQ_ZERO and b not in ctrls
-                       and not card.set(b, EQ_ZERO)]
-            continue
-        if not resend and _already(card, n, v):
-            continue
-        if not (card.send if resend else card.set)(n, v):
-            failed.append(n)
+    with card.many():
+        for n, v in ctrls.items():
+            if v is None or not _allowed(n) or not _fits(card, n, v):
+                continue
+            resend = everything or (again and n.startswith(("FX: ", "EQ Band")))
+            if not resend and n == EQ_PRESET and card.get(n) == v == "Flat":
+                # Sin preset por medio basta con las bandas: las que el perfil no lleva, a 0 dB.
+                failed += [b for b in EQ_BANDS if card.get(b, EQ_ZERO) != EQ_ZERO and b not in ctrls
+                           and not card.set(b, EQ_ZERO)]
+                continue
+            if not resend and _already(card, n, v):
+                continue
+            if not (card.send if resend else card.set)(n, v):
+                failed.append(n)
     card.refresh_mic_boost()   # al cambiar de perfil el micro perdía volumen (Entrada 86)
     return failed
 

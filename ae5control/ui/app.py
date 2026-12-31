@@ -382,11 +382,11 @@ class App(Adw.Application):
         self.pages[self.stack.get_visible_child_name()].refresh()
 
     # ----- acciones -----
-    PROFILE_REST = 1000     # ms entre dos perfiles
+    PROFILE_REST = 300     # ms entre dos perfiles
 
     def apply_profile(self, name):
         """Pone un perfil. Al pulsar varios muy seguidos se ponen el primero y el
-        último: los de en medio solo añadirían cortes (Registro, Entrada 112)."""
+        último, para no llenar de órdenes la tarjeta."""
         self._next_profile = name
         if self._profile_timer:
             return
